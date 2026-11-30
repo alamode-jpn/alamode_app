@@ -481,24 +481,13 @@ class _LoginPromptDialogState extends State<LoginPromptDialog> {
                       fit: BoxFit.contain,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'ログインして始めますか？\nそれともゲストとして始めますか？',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.blackDark,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 20),
                   ElevatedButton(
                     onPressed: () => _dismiss(goLogin: true),
                     style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12)),
                     child: const Text('ログインして始める', style: TextStyle(color: Colors.white)),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   OutlinedButton(
                     onPressed: () => _dismiss(),
                     style: OutlinedButton.styleFrom(
@@ -507,13 +496,13 @@ class _LoginPromptDialogState extends State<LoginPromptDialog> {
                     ),
                     child: Text('ゲストとして始める', style: TextStyle(color: primary)),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 14),
                   const Text(
                     'ログインすると、アプリやお使いのスマートフォンの不具合の際もデータが維持できます。',
                     style: TextStyle(fontSize: 11, color: AppColors.blackLight, height: 1.5),
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
