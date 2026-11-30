@@ -1762,6 +1762,7 @@ class _ContactFormWidgetState extends State<_ContactFormWidget> {
           minLines: minLines,
           maxLength: maxLength,
           maxLengthEnforcement: MaxLengthEnforcement.enforced,
+          buildCounter: CommonWidgets.buildLengthCounter,
           style: const TextStyle(color: AppColors.blackLight),
           decoration: InputDecoration(
             border: OutlineInputBorder(
@@ -2951,6 +2952,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
                       controller: _nameCtrl,
                       maxLength: 30,
                       maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                      buildCounter: CommonWidgets.buildLengthCounter,
                       decoration: InputDecoration(
                         hintText: 'ユーザー名',
                         border: OutlineInputBorder(

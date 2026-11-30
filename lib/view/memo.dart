@@ -72,6 +72,37 @@ class Utils {
 }
 
 class CommonWidgets {
+  /// 残り文字数に応じた文字数カウンターの色・太さ。
+  /// 残り僅かになると警告色、上限に達すると強調色になる。
+  static ({Color color, FontWeight weight}) lengthCounterStyle(
+      int remaining, int maxLength) {
+    final warnAt = (maxLength * 0.1).ceil().clamp(1, 20);
+    if (remaining <= 0) {
+      return (color: AppColors.errorColor, weight: FontWeight.w600);
+    }
+    if (remaining <= warnAt) {
+      // 残り僅かを知らせる警告色（オレンジ系）
+      return (color: const Color(0xFFC9843E), weight: FontWeight.normal);
+    }
+    return (color: AppColors.blackLight, weight: FontWeight.normal);
+  }
+
+  /// 入力欄の標準の文字数カウンター（0/40など）の代わりに使う。
+  static Widget? buildLengthCounter(
+    BuildContext context, {
+    required int currentLength,
+    required bool isFocused,
+    required int? maxLength,
+  }) {
+    if (maxLength == null || maxLength == 0) return null;
+    final style = lengthCounterStyle(maxLength - currentLength, maxLength);
+    return Text(
+      '$currentLength/$maxLength',
+      style: TextStyle(
+          fontSize: 12, color: style.color, fontWeight: style.weight),
+    );
+  }
+
   static Widget buildReactionStar(int presentReaction,
       {double size = 40, Function(int)? onTap}) {
     return Row(
@@ -1758,7 +1789,7 @@ class _PresentListState extends State<PresentList> {
   }
 
   Future<void> _navigateToEdit(Map<String, dynamic> present) async {
-    final result = await Navigator.push<bool>(
+    final result = await Navigator.push<dynamic>(
       context,
       MaterialPageRoute(
         builder: (context) => PresentFormWidget(
@@ -1767,7 +1798,57 @@ class _PresentListState extends State<PresentList> {
         ),
       ),
     );
+    if (result is Map && result['_pendingDelete'] == true) {
+      _handlePendingDelete(result['present'] as Map<String, dynamic>);
+      return;
+    }
     if (result == true) await _loadPresentList();
+  }
+
+  /// 削除の確定前に「元に戻す」付きのSnackBarを数秒表示し、その間にタップ
+  /// されなければ実際の削除を実行する（Undo対応）。タップ中にこの画面が
+  /// 破棄されて（タブ切り替え等）も、実際の削除自体は予定通り行われる
+  /// （setStateやcontextを使わない処理のみ継続する）。
+  void _handlePendingDelete(Map<String, dynamic> present) {
+    if (!mounted) return;
+    final presentId = present['present_id'].toString();
+    _presentList.removeWhere((p) => p['present_id'].toString() == presentId);
+    _applyFiltersAndSort();
+
+    var undone = false;
+    const undoWindow = Duration(seconds: 4);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('削除しました'),
+        duration: undoWindow,
+        action: SnackBarAction(
+          label: '元に戻す',
+          onPressed: () {
+            undone = true;
+            if (!mounted) return;
+            _presentList.add(present);
+            _applyFiltersAndSort();
+          },
+        ),
+      ),
+    );
+
+    Future.delayed(undoWindow, () async {
+      if (undone) return;
+      try {
+        final wasQueuedOffline =
+            await widget.presentService.deletePresent(presentId);
+        if (wasQueuedOffline && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('オフラインのため削除を保留しました。オンラインになると自動で反映されます。'),
+            ),
+          );
+        }
+      } catch (e) {
+        presentLogger.warning('削除の確定に失敗しました: $e');
+      }
+    });
   }
 
   @override
@@ -2884,6 +2965,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 decoration: CommonWidgets.buildInputDecoration(label, context: context),
                 maxLength: Constants.brandMaxLength,
                 maxLengthEnforcement: MaxLengthEnforcement.enforced,
+                buildCounter: CommonWidgets.buildLengthCounter,
                 validator: (value) {
                   if (value == null || value.isEmpty) return '必須項目です';
                   if (value.characters.length > Constants.brandMaxLength) {
@@ -3102,26 +3184,14 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         ],
       ),
     );
-    if (confirmed == true) {
-      try {
-        final wasQueuedOffline = await widget.presentService
-            .deletePresent(widget.initialPresent!['present_id']);
-        if (!mounted) return;
-        if (wasQueuedOffline) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('オフラインのため削除を保留しました。オンラインになると自動で反映されます。'),
-            ),
-          );
-        }
-        Navigator.pop(context, true);
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('削除に失敗しました: $e')),
-          );
-        }
-      }
+    if (confirmed == true && mounted) {
+      // ここでは実際の削除を行わず、一覧側に委ねる。一覧で「削除しました」
+      // （元に戻すボタン付き）のSnackBarを表示し、数秒の猶予時間が過ぎてから
+      // 実際の削除を実行することで、誤削除をすぐに取り消せるようにしている。
+      Navigator.pop(context, {
+        '_pendingDelete': true,
+        'present': widget.initialPresent,
+      });
     }
   }
 
@@ -3280,6 +3350,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               ),
               maxLength: Constants.nameMaxLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              buildCounter: CommonWidgets.buildLengthCounter,
               validator: (value) {
                 if (value!.isEmpty) return '必須項目です';
                 if (value.characters.length > Constants.nameMaxLength) {
@@ -3301,6 +3372,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               ),
               maxLength: Constants.brandMaxLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
+              buildCounter: CommonWidgets.buildLengthCounter,
               validator: (value) {
                 if (value!.isEmpty) return '必須項目です';
                 if (value.characters.length > Constants.brandMaxLength) {
@@ -3478,8 +3550,10 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 filled: true,
                 fillColor: AppColors.cardBackground,
                 counterText: '残り $_remainingChars 文字',
-                counterStyle: const TextStyle(
-                  color: AppColors.blackLight,
+                counterStyle: TextStyle(
+                  color: CommonWidgets.lengthCounterStyle(
+                          _remainingChars, Constants.memoMaxLength)
+                      .color,
                   fontSize: 12,
                 ),
               ),
