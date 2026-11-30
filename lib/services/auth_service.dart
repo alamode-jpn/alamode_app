@@ -109,16 +109,19 @@ class AuthService {
     if (uid == null) return;
 
     final prefs = await SharedPreferences.getInstance();
-    final migrated = prefs.getBool('data_migrated_$uid') ?? false;
-    if (migrated) return;
 
-    // どのpresent_idまで移行済みかを記録し、失敗した分だけ次回再試行できる
-    // ようにする（_migratePresentItemは毎回insertするだけで重複チェックを
-    // しないため、成功済みの項目まで再送すると重複登録になってしまう）。
+    // どのpresent_idまで移行済みかを記録し、未移行の項目だけを毎回移行する
+    // （_migratePresentItemは毎回insertするだけで重複チェックをしないため、
+    // 成功済みの項目まで再送すると重複登録になってしまう）。
+    // 以前は「一度でも移行が完了したら以後は一切実行しない」という真偽値1つの
+    // フラグで判定していたが、これだとログアウト→ゲストとして再度記録→再ログイン
+    // を繰り返した場合に、2回目以降にゲストとして記録したデータが永久に
+    // Supabaseへ移行されないままになる不具合があった。項目単位の移行済みID
+    // 一覧だけで判定することで、ログイン・ログアウトを何度繰り返しても
+    // その都度未移行分だけが正しく移行されるようにしている。
     final migratedIdsKey = 'migrated_present_ids_$uid';
     final migratedIds = (prefs.getStringList(migratedIdsKey) ?? []).toSet();
     final presentList = prefs.getStringList('present_list') ?? [];
-    var hadError = false;
     for (final item in presentList) {
       try {
         final data = Map<String, dynamic>.from(jsonDecode(item));
@@ -127,16 +130,10 @@ class AuthService {
         await _migratePresentItem(uid, data);
         if (presentId != null) migratedIds.add(presentId);
       } catch (_) {
-        hadError = true;
+        // 失敗した項目はmigratedIdsに加えないため、次回ログイン時に再試行される。
       }
     }
     await prefs.setStringList(migratedIdsKey, migratedIds.toList());
-
-    // 1件でも移行に失敗していたら「移行済み」フラグを立てず、次回ログイン時に
-    // 再試行できるようにする（失敗分がサーバーに一切残らないまま消えるのを防ぐ）。
-    if (!hadError) {
-      await prefs.setBool('data_migrated_$uid', true);
-    }
   }
 
   Future<void> _migratePresentItem(String uid, Map<String, dynamic> data) async {
@@ -201,26 +198,25 @@ class AuthService {
     if (uid == null) return;
 
     final prefs = await SharedPreferences.getInstance();
-    final migrated = prefs.getBool('favorites_migrated_$uid') ?? false;
-    if (migrated) return;
 
+    // migrateLocalData()と同じ理由で、一度きりの真偽値フラグではなく項目単位の
+    // 移行済みID一覧で判定する（ログアウト→ゲストとしてお気に入り追加→再ログイン
+    // を繰り返しても、その都度未移行分だけが正しく移行されるように）。
+    final migratedIdsKey = 'migrated_favorite_ids_$uid';
+    final migratedIds = (prefs.getStringList(migratedIdsKey) ?? []).toSet();
     final localFavorites = prefs.getStringList('favorite') ?? [];
-    var hadError = false;
     for (final itemId in localFavorites) {
+      if (migratedIds.contains(itemId)) continue;
       try {
         await supabase.from('favorite').upsert(
           {'user_id': uid, 'item_id': itemId},
           onConflict: 'user_id,item_id',
         );
+        migratedIds.add(itemId);
       } catch (_) {
-        hadError = true;
+        // 失敗した項目はmigratedIdsに加えないため、次回ログイン時に再試行される。
       }
     }
-
-    // upsertなので次回再試行しても重複しない。1件でも失敗していたら
-    // フラグを立てず次回ログイン時に再試行する。
-    if (!hadError) {
-      await prefs.setBool('favorites_migrated_$uid', true);
-    }
+    await prefs.setStringList(migratedIdsKey, migratedIds.toList());
   }
 }
