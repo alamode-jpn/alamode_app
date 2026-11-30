@@ -2472,6 +2472,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   bool _isPublic = true;
   bool _isSaving = false;
   late String _initialSnapshot;
+  List<String> _recentBrands = [];
 
   @override
   void initState() {
@@ -2479,6 +2480,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     _initializeForm();
     _initialSnapshot = _formSnapshot();
     _loadAllWhoNames();
+    _loadRecentBrands();
     _loadLinkedItemIfNeeded();
     _whoFocusNode.addListener(() {
       if (_whoFocusNode.hasFocus) {
@@ -2508,6 +2510,65 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       if (who != null && who.isNotEmpty) names.add(who);
     }
     if (mounted) setState(() => _allWhoNames = names.toList()..sort());
+  }
+
+  /// ブランド・会社名の入力欄に出す「最近使った」候補。毎回手入力し直さず
+  /// 済むよう、自分の過去の記録から登録日時が新しい順に重複なしで最大3件
+  /// 取り出す（新規にローカルへ別途記録を溜めるのではなく、既存の記録
+  /// そのものから毎回導出するため、記録を編集・削除しても自動的に追従する）。
+  Future<void> _loadRecentBrands() async {
+    try {
+      final presents = await widget.presentService.getAllPresents();
+      presents.sort((a, b) => (b['present_createdate'] ?? '')
+          .toString()
+          .compareTo((a['present_createdate'] ?? '').toString()));
+      final seen = <String>{};
+      final recents = <String>[];
+      for (final p in presents) {
+        final brand = (p['present_brand'] as String?)?.trim() ?? '';
+        if (brand.isEmpty || seen.contains(brand)) continue;
+        seen.add(brand);
+        recents.add(brand);
+        if (recents.length >= 3) break;
+      }
+      if (mounted) setState(() => _recentBrands = recents);
+    } catch (_) {
+      // 候補が取得できなくても入力自体には支障がないため、静かに諦める。
+    }
+  }
+
+  Widget _buildRecentBrandChips() {
+    final current = _controllers['present_brand']!.text.trim();
+    final chips = _recentBrands.where((b) => b != current).toList();
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text(
+              '最近使った:',
+              style: TextStyle(fontSize: 12, color: AppColors.blackLight),
+            ),
+          ),
+          for (final brand in chips)
+            ActionChip(
+              label: Text(brand, style: const TextStyle(fontSize: 12)),
+              backgroundColor: AppColors.greyLight,
+              visualDensity: VisualDensity.compact,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              onPressed: () {
+                setState(() {
+                  _controllers['present_brand']!.text = brand;
+                });
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   // 管理者が昇格作業でこのuseritemにitem_idを紐づけ、まだユーザーが
@@ -3373,6 +3434,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               maxLength: Constants.brandMaxLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               buildCounter: CommonWidgets.buildLengthCounter,
+              onChanged: (_) => setState(() {}),
               validator: (value) {
                 if (value!.isEmpty) return '必須項目です';
                 if (value.characters.length > Constants.brandMaxLength) {
@@ -3381,6 +3443,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 return null;
               },
             ),
+            _buildRecentBrandChips(),
             const SizedBox(height: 24),
             _buildGenreSelector(),
             const SizedBox(height: 24),
