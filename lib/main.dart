@@ -46,43 +46,6 @@ class AppColors {
   static const Color warmWhite = Colors.white; // 背景付きロゴ等と馴染むよう真っ白に統一
 }
 
-/// 本アプリは配布形態がWebサイトのみのため、PC等の横幅が広いブラウザで
-/// 開かれることがある。画面全体に横幅の上限を設けず各画面・各ダイアログが
-/// 個別にウィンドウ幅いっぱいまで間延びしてしまっていたのを、ここ一箇所で
-/// スマホアプリ的な最大幅に収めて中央寄せすることで解消する
-/// （MaterialAppのbuilderでNavigator全体を包むため、ダイアログや
-/// プッシュ遷移した画面にも等しく適用される）。
-class ResponsiveAppShell extends StatelessWidget {
-  final Widget child;
-  static const double maxContentWidth = 960;
-
-  const ResponsiveAppShell({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: AppColors.greyLight,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: maxContentWidth),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.warmWhite,
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.shadowColor,
-                  blurRadius: 16,
-                ),
-              ],
-            ),
-            child: child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -290,11 +253,8 @@ class MyApp extends StatelessWidget {
           builder: (context, child) => Overlay(
             initialEntries: [
               OverlayEntry(
-                builder: (context) => SelectionArea(
-                  child: ResponsiveAppShell(
-                    child: child ?? const SizedBox.shrink(),
-                  ),
-                ),
+                builder: (context) =>
+                    SelectionArea(child: child ?? const SizedBox.shrink()),
               ),
             ],
           ),
