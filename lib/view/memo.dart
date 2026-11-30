@@ -1243,6 +1243,17 @@ class _PresentListState extends State<PresentList> {
     if (mounted) setState(() => _isLoading = true);
     try {
       _presentList = await widget.presentService.getAllPresents();
+      // Undo猶予中（まだバックエンドには反映されていない）の削除対象は、
+      // 他の操作（別の記録の保存・引っ張って更新等）による再読み込みで
+      // 一覧に復活してしまわないよう除外する。復活すると、猶予時間経過後に
+      // こっそり削除されてしまったり、「元に戻す」を押した際に二重に
+      // 追加されてしまう不具合につながる。
+      if (_pendingDeleteItems.isNotEmpty) {
+        final pendingIds =
+            _pendingDeleteItems.map((p) => p['present_id'].toString()).toSet();
+        _presentList
+            .removeWhere((p) => pendingIds.contains(p['present_id'].toString()));
+      }
       _applyFiltersAndSort();
       await _checkForBrandDuplicates();
     } catch (e) {

@@ -59,7 +59,17 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     if (_isLoading) return;
     _isLoading = true;
 
-    final favoriteIds = await _getFavoriteItems();
+    var favoriteIds = await _getFavoriteItems();
+    // Undo猶予中（まだFavoriteServiceには反映されていない）の削除対象は、
+    // 他の操作（別の商品のハートタップ・引っ張って更新等）による再読み込みで
+    // 一覧に復活してしまわないよう除外する。復活すると、猶予時間経過後に
+    // こっそり削除されてしまったり、「元に戻す」を押した際に二重に
+    // 追加されてしまう不具合につながる。
+    if (_pendingRemoveItems.isNotEmpty) {
+      final pendingIds =
+          _pendingRemoveItems.map((item) => item['item_id']?.toString() ?? '').toSet();
+      favoriteIds = favoriteIds.where((id) => !pendingIds.contains(id)).toList();
+    }
     if (favoriteIds.isEmpty) {
       if (mounted) {
         setState(() {
