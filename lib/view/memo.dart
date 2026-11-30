@@ -1175,6 +1175,9 @@ class _PresentListState extends State<PresentList> {
   final currencyFormat = NumberFormat('#,###');
   Map<String, bool> _filterOtherCondition = {};
   bool _showSentPresents = true;
+  bool _selectionMode = false;
+  Set<String> _selectedIds = {};
+  Set<String> _duplicateIds = {};
 
   @override
   void initState() {
@@ -1282,7 +1285,29 @@ class _PresentListState extends State<PresentList> {
   void _applyFiltersAndSort() {
     _filteredList = _presentList.where(_meetsFilterCriteria).toList();
     _filteredList.sort(_comparePresents);
+    _computeDuplicateIds();
     if (mounted) setState(() {});
+  }
+
+  /// 同じ日・同じ相手・似た商品名（表記ゆれを吸収した上で一致）の記録が
+  /// 複数あるものを「重複かもしれない記録」として検出する。贈った/貰った
+  /// は別の出来事なので区別し、誤って警告してしまわないようにしている。
+  void _computeDuplicateIds() {
+    final groups = <String, List<String>>{};
+    for (final p in _presentList) {
+      final date = (p['present_date'] ?? '').toString();
+      final who = (p['present_who'] as String? ?? '').trim();
+      final name = Utils.normalizeString(p['present_name'] as String? ?? '');
+      final type = (p['present_type'] ?? '').toString();
+      if (date.isEmpty || name.isEmpty) continue;
+      final key = '$type|$date|$who|$name';
+      groups.putIfAbsent(key, () => []).add(p['present_id'].toString());
+    }
+    final dup = <String>{};
+    for (final ids in groups.values) {
+      if (ids.length >= 2) dup.addAll(ids);
+    }
+    _duplicateIds = dup;
   }
 
   int _comparePresents(Map<String, dynamic> a, Map<String, dynamic> b) {
@@ -1613,13 +1638,39 @@ class _PresentListState extends State<PresentList> {
   }
 
   Widget _buildPresentItem(Map<String, dynamic> present) {
+    final id = present['present_id'].toString();
+    final selected = _selectedIds.contains(id);
     return GestureDetector(
-      onTap: () => _navigateToEdit(present),
+      onTap: () {
+        if (_selectionMode) {
+          setState(() {
+            if (selected) {
+              _selectedIds.remove(id);
+              if (_selectedIds.isEmpty) _selectionMode = false;
+            } else {
+              _selectedIds.add(id);
+            }
+          });
+        } else {
+          _navigateToEdit(present);
+        }
+      },
+      onLongPress: () {
+        if (!_selectionMode) {
+          setState(() {
+            _selectionMode = true;
+            _selectedIds = {id};
+          });
+        }
+      },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
+          border: selected
+              ? Border.all(color: Theme.of(context).primaryColor, width: 2)
+              : null,
           boxShadow: const [
             BoxShadow(
               color: AppColors.shadowColor,
@@ -1629,12 +1680,41 @@ class _PresentListState extends State<PresentList> {
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            _buildPresentHeader(present),
-            _buildPresentImages(present['present_imageurl'], present['present_genre']),
-            _buildPresentFooter(present),
+            Padding(
+              padding: EdgeInsets.only(right: _selectionMode ? 32 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildPresentHeader(present),
+                  _buildPresentImages(present['present_imageurl'], present['present_genre']),
+                  _buildPresentFooter(present),
+                ],
+              ),
+            ),
+            if (_selectionMode)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected ? Theme.of(context).primaryColor : Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected
+                          ? Theme.of(context).primaryColor
+                          : AppColors.greyDark,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(Icons.check, size: 15, color: Colors.white)
+                      : null,
+                ),
+              ),
           ],
         ),
       ),
@@ -1694,7 +1774,13 @@ class _PresentListState extends State<PresentList> {
                   maxLines: 1,
                 ),
               ),
-              const SizedBox(width: 6),
+              if (_duplicateIds.contains(present['present_id'].toString())) ...[
+                const Tooltip(
+                  message: '同じ日・同じ相手に似た記録があります',
+                  child: Icon(Icons.content_copy, size: 13, color: Color(0xFFC9843E)),
+                ),
+                const SizedBox(width: 6),
+              ],
               const Icon(Icons.calendar_month, size: 13, color: AppColors.blackLight),
               const SizedBox(width: 3),
               Text(
@@ -1851,14 +1937,182 @@ class _PresentListState extends State<PresentList> {
     });
   }
 
+  Widget _buildSelectionBar() {
+    final hasSelection = _selectedIds.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.greyMedium)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${_selectedIds.length}件選択中',
+              style: const TextStyle(fontSize: 13, color: AppColors.blackLight),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: hasSelection ? _bulkChangeGenre : null,
+            icon: const Icon(Icons.category_outlined, size: 18),
+            label: const Text('ジャンル変更'),
+          ),
+          TextButton.icon(
+            onPressed: hasSelection ? _bulkDelete : null,
+            icon: const Icon(Icons.delete_outline,
+                size: 18, color: AppColors.errorColor),
+            label:
+                const Text('削除', style: TextStyle(color: AppColors.errorColor)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 選択中の記録をまとめて削除する。単体削除と同じく即座には確定せず、
+  /// 一覧から楽観的に非表示にした上で「元に戻す」付きのSnackBarを数秒
+  /// 表示し、その間にタップされなければ実際の削除を実行する。
+  Future<void> _bulkDelete() async {
+    final ids = Set<String>.from(_selectedIds);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${ids.length}件を削除しますか？'),
+        content: const Text('この操作は元に戻せません（削除後、数秒以内なら取り消せます）。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('キャンセル')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorColor),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('削除する'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final removed = _presentList
+        .where((p) => ids.contains(p['present_id'].toString()))
+        .toList();
+    _presentList.removeWhere((p) => ids.contains(p['present_id'].toString()));
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+    _applyFiltersAndSort();
+
+    var undone = false;
+    const undoWindow = Duration(seconds: 4);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${removed.length}件削除しました'),
+        duration: undoWindow,
+        action: SnackBarAction(
+          label: '元に戻す',
+          onPressed: () {
+            undone = true;
+            if (!mounted) return;
+            _presentList.addAll(removed);
+            _applyFiltersAndSort();
+          },
+        ),
+      ),
+    );
+
+    Future.delayed(undoWindow, () async {
+      if (undone) return;
+      for (final p in removed) {
+        try {
+          await widget.presentService
+              .deletePresent(p['present_id'].toString());
+        } catch (e) {
+          presentLogger.warning('一括削除の確定に失敗しました: $e');
+        }
+      }
+    });
+  }
+
+  /// 選択中の記録のジャンルをまとめて1つに変更する。
+  Future<void> _bulkChangeGenre() async {
+    const genres = ['クッキー', 'ショコラ', '和菓子', '焼き菓子', 'ゼリー・プリン', 'その他'];
+    final selectedGenre = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('${_selectedIds.length}件のジャンルを変更'),
+        content: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: genres
+              .map((g) => ActionChip(
+                    label: Text(g),
+                    onPressed: () => Navigator.pop(ctx, g),
+                  ))
+              .toList(),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('キャンセル')),
+        ],
+      ),
+    );
+    if (selectedGenre == null || !mounted) return;
+
+    final ids = Set<String>.from(_selectedIds);
+    final targets =
+        _presentList.where((p) => ids.contains(p['present_id'].toString()));
+    var failCount = 0;
+    for (final p in targets) {
+      try {
+        final updated = Map<String, dynamic>.from(p);
+        updated['present_genre'] = selectedGenre;
+        await widget.presentService.updatePresent(updated);
+      } catch (e) {
+        failCount++;
+        presentLogger.warning('一括ジャンル変更に失敗しました: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+    await _loadPresentList();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+            failCount == 0 ? 'ジャンルを変更しました' : '一部の変更に失敗しました（$failCount件）'),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          _showSentPresents ? '贈ったお菓子' : '貰ったお菓子',
+          _selectionMode
+              ? '${_selectedIds.length}件選択中'
+              : (_showSentPresents ? '贈ったお菓子' : '貰ったお菓子'),
           style: const TextStyle(fontSize: 18),
         ),
+        actions: [
+          if (_filteredList.isNotEmpty)
+            IconButton(
+              icon: Icon(_selectionMode ? Icons.close : Icons.checklist),
+              tooltip: _selectionMode ? '選択を終了' : 'まとめて操作',
+              onPressed: () {
+                setState(() {
+                  _selectionMode = !_selectionMode;
+                  _selectedIds.clear();
+                });
+              },
+            ),
+        ],
         toolbarHeight: 40.0,
         flexibleSpace: Stack(
           children: [
@@ -1923,9 +2177,10 @@ class _PresentListState extends State<PresentList> {
                           ),
                   ),
           ),
+          if (_selectionMode) _buildSelectionBar(),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: _selectionMode ? null : FloatingActionButton(
         foregroundColor: Colors.white,
         onPressed: () async {
           final result = await Navigator.push<bool>(

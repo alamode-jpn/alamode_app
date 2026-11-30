@@ -19,6 +19,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
   List<Map<String, dynamic>> _people = [];
   bool _isLoading = true;
   String? _error;
+  List<Map<String, dynamic>>? _duplicatePair;
 
   @override
   void initState() {
@@ -38,6 +39,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
         _people = people;
         _isLoading = false;
       });
+      await _checkForDuplicates();
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -45,6 +47,31 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
         _isLoading = false;
       });
     }
+  }
+
+  /// 表記ゆれ（例:「たなか」と「タナカ」）の可能性がある人物の組を探し、
+  /// まだ「違います」と答えていない最初の1組だけをバナーで提案する。
+  Future<void> _checkForDuplicates() async {
+    final groups = PersonService.instance.findPossibleDuplicateGroups(_people);
+    for (final group in groups) {
+      final nameA = group[0]['who_name'] as String;
+      final nameB = group[1]['who_name'] as String;
+      final ignored =
+          await PersonService.instance.isDuplicatePairIgnored(nameA, nameB);
+      if (!ignored) {
+        if (mounted) setState(() => _duplicatePair = [group[0], group[1]]);
+        return;
+      }
+    }
+    if (mounted) setState(() => _duplicatePair = null);
+  }
+
+  void _dismissDuplicateSuggestion() {
+    final pair = _duplicatePair;
+    if (pair == null) return;
+    PersonService.instance.ignoreDuplicatePair(
+        pair[0]['who_name'] as String, pair[1]['who_name'] as String);
+    setState(() => _duplicatePair = null);
   }
 
   Future<void> _rename(Map<String, dynamic> person) async {
@@ -241,6 +268,37 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
               child: const Text(
                 'ログインしていないため、この端末内だけで管理されています。ログインすると他の端末からも使えるようになります。',
                 style: TextStyle(fontSize: 11, color: AppColors.blackLight),
+              ),
+            ),
+          if (_duplicatePair != null)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFFFFF4E5),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_outline,
+                      size: 18, color: Color(0xFFC9843E)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '「${_duplicatePair![0]['who_name']}」と'
+                      '「${_duplicatePair![1]['who_name']}」は同じ人物かもしれません。',
+                      style: const TextStyle(
+                          fontSize: 12, color: AppColors.blackDark),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => _merge(_duplicatePair![1]),
+                    child: const Text('統合する', style: TextStyle(fontSize: 12)),
+                  ),
+                  TextButton(
+                    onPressed: _dismissDuplicateSuggestion,
+                    child: const Text('違います',
+                        style: TextStyle(
+                            fontSize: 12, color: AppColors.blackLight)),
+                  ),
+                ],
               ),
             ),
           Expanded(child: _buildBody()),

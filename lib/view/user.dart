@@ -9,7 +9,9 @@ import 'package:alamode_app/view/auth.dart';
 import 'package:alamode_app/view/legal.dart';
 import 'package:alamode_app/view/person_management.dart';
 import 'package:alamode_app/services/auth_service.dart';
+import 'package:alamode_app/services/export_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:convert';
 
 class UserScreen extends StatefulWidget {
   const UserScreen({super.key});
@@ -896,6 +898,10 @@ class _UserScreenState extends State<UserScreen> {
         'icon': Icons.people_outline,
       },
       {
+        'title': 'データのバックアップ',
+        'icon': Icons.download_outlined,
+      },
+      {
         'title': 'アプリについて',
         'icon': Icons.info_outline,
       },
@@ -1035,6 +1041,9 @@ class _UserScreenState extends State<UserScreen> {
         Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const PersonManagementScreen()));
         return;
+      case 'データのバックアップ':
+        _exportBackup();
+        return;
       case 'アプリについて':
         Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const _AboutScreen()));
@@ -1058,6 +1067,41 @@ class _UserScreenState extends State<UserScreen> {
     }
 
     Navigator.of(context).push(MaterialPageRoute(builder: (context) => screen));
+  }
+
+  /// 贈った・貰った記録を丸ごとJSONでダウンロードできるようにする。
+  /// 特にゲスト利用時はブラウザのデータが消えるとそれきりになるため、
+  /// 自分で控えを取っておける手段として用意した（復元機能ではなく、
+  /// 万一の際に運営へ問い合わせる際の手元の記録という位置づけ）。
+  Future<void> _exportBackup() async {
+    try {
+      final presents = await PresentManagementService().getAllPresents();
+      final payload = {
+        'app': 'a la mode',
+        'exported_at': DateTime.now().toIso8601String(),
+        'count': presents.length,
+        'presents': presents,
+      };
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(payload);
+      final now = DateTime.now();
+      final stamp = '${now.year}'
+          '${now.month.toString().padLeft(2, '0')}'
+          '${now.day.toString().padLeft(2, '0')}_'
+          '${now.hour.toString().padLeft(2, '0')}'
+          '${now.minute.toString().padLeft(2, '0')}';
+      await downloadJson('alamode_backup_$stamp.json', jsonStr);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('バックアップをダウンロードしました')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('バックアップに失敗しました: $e')),
+        );
+      }
+    }
   }
 
   Widget _buildInfoScreen(

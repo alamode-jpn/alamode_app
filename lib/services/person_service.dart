@@ -36,6 +36,53 @@ class PersonService {
   // memo.dartのConstants.presentListKeyと同じキー（循環import回避のため文字列を直接保持）。
   static const String _presentListKey = 'present_list';
   static const String _guestBirthdaysKey = 'guest_person_birthdays';
+  static const String _ignoredDuplicatePairsKey = 'ignored_duplicate_person_pairs';
+
+  // Utils.normalizeString（memo.dart）と同じ正規化（ひらがな→カタカナ、
+  // 小文字化、記号除去）。表記ゆれ人物の検出にのみ使うための複製で、
+  // memo.dartを丸ごとimportする依存を避けている（循環import回避）。
+  String _normalizeName(String input) {
+    final katakana = input.replaceAllMapped(RegExp(r'[ぁ-ん]'),
+        (match) => String.fromCharCode(match.group(0)!.codeUnitAt(0) + 0x60));
+    return katakana.toLowerCase().replaceAll(RegExp(r'[、。，．・：；？！～ー\s]'), '');
+  }
+
+  /// 表記ゆれ（例:「たなか」と「タナカ」）の可能性がある人物の組を検出する。
+  /// 正規化した結果が一致するが元の表記が異なる人物同士を1組として返す
+  /// （確実性を優先し、編集距離等によるあいまい一致は行わない。
+  /// 「田中」と「たなか」のような漢字⇄かなの読みの一致までは検出できない）。
+  List<List<Map<String, dynamic>>> findPossibleDuplicateGroups(
+      List<Map<String, dynamic>> people) {
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final p in people) {
+      final name = p['who_name'] as String? ?? '';
+      if (name.isEmpty) continue;
+      final key = _normalizeName(name);
+      groups.putIfAbsent(key, () => []).add(p);
+    }
+    return groups.values.where((g) => g.length >= 2).toList();
+  }
+
+  String _pairKey(String a, String b) {
+    final sorted = [a, b]..sort();
+    return '${sorted[0]}||${sorted[1]}';
+  }
+
+  Future<bool> isDuplicatePairIgnored(String a, String b) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ignored = prefs.getStringList(_ignoredDuplicatePairsKey) ?? [];
+    return ignored.contains(_pairKey(a, b));
+  }
+
+  Future<void> ignoreDuplicatePair(String a, String b) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ignored = prefs.getStringList(_ignoredDuplicatePairsKey) ?? [];
+    final key = _pairKey(a, b);
+    if (!ignored.contains(key)) {
+      ignored.add(key);
+      await prefs.setStringList(_ignoredDuplicatePairsKey, ignored);
+    }
+  }
 
   Future<List<Map<String, dynamic>>> _loadGuestPresents() async {
     final prefs = await SharedPreferences.getInstance();
