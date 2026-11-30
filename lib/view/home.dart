@@ -8,7 +8,6 @@ import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/services/favorite_service.dart';
 import 'package:alamode_app/services/item_image_service.dart';
 import 'package:alamode_app/services/person_service.dart';
@@ -139,8 +138,9 @@ class _HomeScreenState extends State<HomeScreen>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_scrollController.hasClients) {
             final tabWidth = 80.0;
+            final viewportWidth = _scrollController.position.viewportDimension;
             final targetOffset = _tabController.index * tabWidth -
-                (MediaQuery.of(context).size.width / 2 - tabWidth / 2);
+                (viewportWidth / 2 - tabWidth / 2);
             final clampedOffset = targetOffset.clamp(
                 0.0, _scrollController.position.maxScrollExtent);
             if ((clampedOffset - _scrollController.offset).abs() > 10) {
