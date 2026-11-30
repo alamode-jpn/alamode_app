@@ -863,7 +863,7 @@ class _UserScreenState extends State<UserScreen> {
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('ログアウト'),
-        content: const Text('ログアウトしますか？\nログアウト後もローカルのデータは引き続き閲覧できます。'),
+        content: const Text('ログアウトしますか？'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(_, false),
