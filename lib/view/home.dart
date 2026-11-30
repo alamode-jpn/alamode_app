@@ -432,6 +432,13 @@ class ItemList extends StatefulWidget {
 class _ItemListState extends State<ItemList>
     with AutomaticKeepAliveClientMixin {
   List<Map<String, dynamic>>? _cachedDocs;
+  // _getFilteredQuery()をFutureBuilderのfutureへ直接書くと、ロード中に
+  // 祖先側でのsetState（例: ジャンルタブの横スクロール位置更新）が起きる
+  // たびにbuild()が再実行され、そのたびに新しいFutureが生成され直して
+  // Supabaseへの問い合わせが何度も重複発生してしまう。Futureをフィールドに
+  // 保持し、キャッシュクリア（_cachedDocs = null）のタイミングでのみ
+  // 作り直すようにする。
+  async.Future<List<Map<String, dynamic>>>? _queryFuture;
   bool _isOfflineFallback = false;
   DateTime? _offlineFallbackFetchedAt;
   final currencyFormat = NumberFormat('#,###');
@@ -522,6 +529,7 @@ class _ItemListState extends State<ItemList>
         setState(() {
           _sortBy = savedSort;
           _cachedDocs = null;
+          _queryFuture = null;
         });
       }
     } catch (e) {
@@ -590,7 +598,7 @@ class _ItemListState extends State<ItemList>
             onRefresh: _handleRefresh,
             child: _cachedDocs == null
                 ? FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _getFilteredQuery(),
+                    future: _queryFuture ??= _getFilteredQuery(),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
                         return buildItemListSkeleton();
@@ -626,6 +634,7 @@ class _ItemListState extends State<ItemList>
   async.Future<void> _handleRefresh() async {
     setState(() {
       _cachedDocs = null; // キャッシュをクリア
+      _queryFuture = null;
     });
 
     await async.Future.delayed(const Duration(milliseconds: 500)); // ローディング表示
@@ -814,6 +823,7 @@ class _ItemListState extends State<ItemList>
                     setState(() {
                       _sortBy = value;
                       _cachedDocs = null;
+                      _queryFuture = null;
                     });
                     _saveFilterPrefs();
                   },
@@ -1141,6 +1151,7 @@ class _ItemListState extends State<ItemList>
         _filterLimited = result['filterLimited'] ?? false;
         _filterPhysicalStore = result['filterPhysicalStore'] ?? false;
         _cachedDocs = null;
+        _queryFuture = null;
       });
       _saveFilterPrefs();
     }

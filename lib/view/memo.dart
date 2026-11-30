@@ -3916,7 +3916,17 @@ class _StyledMonthCalendarState extends State<_StyledMonthCalendar> {
             padding: const EdgeInsets.all(4),
             child: GestureDetector(
               onTap: () => setState(() {
-                _visibleMonth = DateTime(y, _visibleMonth.month);
+                // 年だけ切り替えると、選択していた月がその年の有効範囲
+                // （firstDate/lastDate）からはみ出し、月送りでは抜け出せない
+                // 行き止まりの月になってしまうことがあるため、範囲内に収める。
+                var month = _visibleMonth.month;
+                if (y == widget.lastDate.year && month > widget.lastDate.month) {
+                  month = widget.lastDate.month;
+                }
+                if (y == widget.firstDate.year && month < widget.firstDate.month) {
+                  month = widget.firstDate.month;
+                }
+                _visibleMonth = DateTime(y, month);
                 _showYearPicker = false;
               }),
               child: Container(

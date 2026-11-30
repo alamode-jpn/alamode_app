@@ -119,21 +119,31 @@ class AuthService {
     // Supabaseへ移行されないままになる不具合があった。項目単位の移行済みID
     // 一覧だけで判定することで、ログイン・ログアウトを何度繰り返しても
     // その都度未移行分だけが正しく移行されるようにしている。
+    // さらに、移行済みの項目はpresent_list（ゲスト用ローカル保存）からも
+    // 取り除く。取り除かないと、移行済みの記録がいつまでもpresent_listに
+    // 残り続け、再度ログアウトするたびに「移行済みのはずの記録」がゲスト
+    // 一覧に再出現し、Supabase側とは別物として編集・削除できてしまう
+    // （本人には同じ記録に見えるのに、実体は2つに分かれて食い違っていく）。
     final migratedIdsKey = 'migrated_present_ids_$uid';
     final migratedIds = (prefs.getStringList(migratedIdsKey) ?? []).toSet();
     final presentList = prefs.getStringList('present_list') ?? [];
+    final remaining = <String>[];
     for (final item in presentList) {
       try {
         final data = Map<String, dynamic>.from(jsonDecode(item));
         final presentId = data['present_id'] as String?;
-        if (presentId != null && migratedIds.contains(presentId)) continue;
+        if (presentId != null && migratedIds.contains(presentId)) {
+          continue; // 移行済み。present_listからも取り除く。
+        }
         await _migratePresentItem(uid, data);
         if (presentId != null) migratedIds.add(presentId);
       } catch (_) {
-        // 失敗した項目はmigratedIdsに加えないため、次回ログイン時に再試行される。
+        // 失敗した項目は次回ログイン時に再試行できるようpresent_listに残す。
+        remaining.add(item);
       }
     }
     await prefs.setStringList(migratedIdsKey, migratedIds.toList());
+    await prefs.setStringList('present_list', remaining);
   }
 
   Future<void> _migratePresentItem(String uid, Map<String, dynamic> data) async {
