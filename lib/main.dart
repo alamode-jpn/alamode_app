@@ -54,7 +54,7 @@ class AppColors {
 /// プッシュ遷移した画面にも等しく適用される）。
 class ResponsiveAppShell extends StatelessWidget {
   final Widget child;
-  static const double maxContentWidth = 480;
+  static const double maxContentWidth = 960;
 
   const ResponsiveAppShell({super.key, required this.child});
 
