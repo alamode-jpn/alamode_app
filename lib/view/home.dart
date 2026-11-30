@@ -1310,6 +1310,9 @@ class ItemCard extends StatelessWidget {
   final int index;
   final VoidCallback? onFavoriteChanged;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final bool selectionMode;
+  final bool selected;
 
   const ItemCard({
     super.key,
@@ -1318,6 +1321,9 @@ class ItemCard extends StatelessWidget {
     required this.index,
     this.onFavoriteChanged,
     this.onTap,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selected = false,
   });
 
   @override
@@ -1326,14 +1332,17 @@ class ItemCard extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         margin: EdgeInsets.only(top: index == 0 ? 0 : 2, bottom: 4),
         decoration: BoxDecoration(
           color: Colors.white,
-          border: const Border(
-            top: BorderSide(color: AppColors.greyMedium, width: 0.5),
-            bottom: BorderSide(color: AppColors.greyMedium, width: 1),
-          ),
+          border: selected
+              ? Border.all(color: Theme.of(context).primaryColor, width: 2)
+              : const Border(
+                  top: BorderSide(color: AppColors.greyMedium, width: 0.5),
+                  bottom: BorderSide(color: AppColors.greyMedium, width: 1),
+                ),
           boxShadow: [
             BoxShadow(
               color: AppColors.greyMedium.withValues(alpha: 0.8),
@@ -1343,12 +1352,43 @@ class ItemCard extends StatelessWidget {
             ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            _buildItemHeader(context),
-            _buildItemImages(context, item),
-            _buildItemFooter(currencyFormat, item),
+            Padding(
+              padding: EdgeInsets.only(right: selectionMode ? 32 : 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildItemHeader(context),
+                  _buildItemImages(context, item),
+                  _buildItemFooter(currencyFormat, item),
+                ],
+              ),
+            ),
+            if (selectionMode)
+              Positioned(
+                top: 8,
+                right: 8,
+                child: Container(
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected
+                        ? Theme.of(context).primaryColor
+                        : Colors.white,
+                    border: Border.all(
+                      color: selected
+                          ? Theme.of(context).primaryColor
+                          : AppColors.greyDark,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(Icons.check, size: 14, color: Colors.white)
+                      : null,
+                ),
+              ),
           ],
         ),
       ),
@@ -1414,9 +1454,12 @@ class ItemCard extends StatelessWidget {
               SizedBox(
                 width: 32,
                 height: 28,
-                child: FavoriteButton(
-                  itemId: itemId,
-                  onFavoriteChanged: onFavoriteChanged ?? () {},
+                child: IgnorePointer(
+                  ignoring: selectionMode,
+                  child: FavoriteButton(
+                    itemId: itemId,
+                    onFavoriteChanged: onFavoriteChanged ?? () {},
+                  ),
                 ),
               ),
             ],

@@ -66,12 +66,14 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
     if (mounted) setState(() => _duplicatePair = null);
   }
 
-  void _dismissDuplicateSuggestion() {
+  Future<void> _dismissDuplicateSuggestion() async {
     final pair = _duplicatePair;
     if (pair == null) return;
-    PersonService.instance.ignoreDuplicatePair(
+    await PersonService.instance.ignoreDuplicatePair(
         pair[0]['who_name'] as String, pair[1]['who_name'] as String);
-    setState(() => _duplicatePair = null);
+    // 他にも未確認の組があれば続けて提案する（画面再読込しないと次の組が
+    // 出てこなかった不具合を修正）。
+    await _checkForDuplicates();
   }
 
   Future<void> _rename(Map<String, dynamic> person) async {

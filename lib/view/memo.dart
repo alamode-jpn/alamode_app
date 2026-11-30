@@ -1178,6 +1178,11 @@ class _PresentListState extends State<PresentList> {
   bool _selectionMode = false;
   Set<String> _selectedIds = {};
   Set<String> _duplicateIds = {};
+  final List<Map<String, dynamic>> _pendingDeleteItems = [];
+  int _deleteBatchGeneration = 0;
+  List<String>? _brandDuplicatePair;
+  static const String _ignoredDuplicateBrandPairsKey =
+      'ignored_duplicate_brand_pairs';
 
   @override
   void initState() {
@@ -1239,6 +1244,7 @@ class _PresentListState extends State<PresentList> {
     try {
       _presentList = await widget.presentService.getAllPresents();
       _applyFiltersAndSort();
+      await _checkForBrandDuplicates();
     } catch (e) {
       presentLogger.warning('読み込みに失敗しました: $e');
       if (mounted) {
@@ -1286,6 +1292,16 @@ class _PresentListState extends State<PresentList> {
     _filteredList = _presentList.where(_meetsFilterCriteria).toList();
     _filteredList.sort(_comparePresents);
     _computeDuplicateIds();
+    // タブ切り替え・フィルター変更・並び替えなどで表示が変わった際、選択中の
+    // 項目が画面から消えてしまうことがある。選択中のまま気づかず一括削除・
+    // 一括ジャンル変更すると、見えていない（別タブ等の）記録を誤って
+    // 操作してしまうため、表示されなくなった項目は選択から外す。
+    if (_selectionMode) {
+      final visibleIds =
+          _filteredList.map((p) => p['present_id'].toString()).toSet();
+      _selectedIds.removeWhere((id) => !visibleIds.contains(id));
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    }
     if (mounted) setState(() {});
   }
 
@@ -1308,6 +1324,126 @@ class _PresentListState extends State<PresentList> {
       if (ids.length >= 2) dup.addAll(ids);
     }
     _duplicateIds = dup;
+  }
+
+  /// ブランド名の表記ゆれ（例:「くろあめ」と「クロアメ」）の可能性がある
+  /// 組を探し、まだ「違います」と答えていない最初の1組だけをバナーで提案する。
+  /// 出現回数が多い方を統一先候補（variants[0]）として先に提示する。
+  Future<void> _checkForBrandDuplicates() async {
+    final groups = <String, Map<String, int>>{};
+    for (final p in _presentList) {
+      final brand = (p['present_brand'] as String?)?.trim() ?? '';
+      if (brand.isEmpty) continue;
+      final key = Utils.normalizeString(brand);
+      final counts = groups.putIfAbsent(key, () => {});
+      counts[brand] = (counts[brand] ?? 0) + 1;
+    }
+    for (final counts in groups.values) {
+      if (counts.length < 2) continue;
+      final variants = counts.keys.toList()
+        ..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+      final a = variants[0];
+      final b = variants[1];
+      final ignored = await _isBrandPairIgnored(a, b);
+      if (!ignored) {
+        if (mounted) setState(() => _brandDuplicatePair = [a, b]);
+        return;
+      }
+    }
+    if (mounted) setState(() => _brandDuplicatePair = null);
+  }
+
+  String _brandPairKey(String a, String b) {
+    final sorted = [a, b]..sort();
+    return '${sorted[0]}||${sorted[1]}';
+  }
+
+  Future<bool> _isBrandPairIgnored(String a, String b) async {
+    final prefs = await SharedPreferences.getInstance();
+    final ignored = prefs.getStringList(_ignoredDuplicateBrandPairsKey) ?? [];
+    return ignored.contains(_brandPairKey(a, b));
+  }
+
+  Future<void> _dismissBrandDuplicateSuggestion() async {
+    final pair = _brandDuplicatePair;
+    if (pair == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final ignored = prefs.getStringList(_ignoredDuplicateBrandPairsKey) ?? [];
+    final key = _brandPairKey(pair[0], pair[1]);
+    if (!ignored.contains(key)) {
+      ignored.add(key);
+      await prefs.setStringList(_ignoredDuplicateBrandPairsKey, ignored);
+    }
+    // 他にも未確認の組があれば続けて提案する。
+    await _checkForBrandDuplicates();
+  }
+
+  /// `variant`表記の`present_brand`を全て`canonical`に統一する。
+  Future<void> _mergeBrandNames(String canonical, String variant) async {
+    final targets = _presentList.where((p) =>
+        ((p['present_brand'] as String?)?.trim() ?? '') == variant);
+    var failCount = 0;
+    for (final p in targets) {
+      try {
+        final updated = Map<String, dynamic>.from(p);
+        updated['present_brand'] = canonical;
+        await widget.presentService.updatePresent(updated);
+      } catch (e) {
+        failCount++;
+        presentLogger.warning('ブランド名の統合に失敗しました: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() => _brandDuplicatePair = null);
+    await _loadPresentList();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+            failCount == 0 ? 'ブランド名を「$canonical」に統一しました' : '一部の変更に失敗しました（$failCount件）'),
+      ),
+    );
+  }
+
+  Widget _buildBrandDuplicateBanner() {
+    final pair = _brandDuplicatePair!;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFCC80)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'ブランド名「${pair[0]}」と「${pair[1]}」の表記が混在しているようです。',
+            style: const TextStyle(fontSize: 13, color: AppColors.blackLight),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 4,
+            runSpacing: 4,
+            children: [
+              TextButton(
+                onPressed: () => _mergeBrandNames(pair[0], pair[1]),
+                child: Text('「${pair[0]}」に統一'),
+              ),
+              TextButton(
+                onPressed: () => _mergeBrandNames(pair[1], pair[0]),
+                child: Text('「${pair[1]}」に統一'),
+              ),
+              TextButton(
+                onPressed: _dismissBrandDuplicateSuggestion,
+                child: const Text('違います'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   int _comparePresents(Map<String, dynamic> a, Map<String, dynamic> b) {
@@ -1900,19 +2036,29 @@ class _PresentListState extends State<PresentList> {
     final presentId = present['present_id'].toString();
     _presentList.removeWhere((p) => p['present_id'].toString() == presentId);
     _applyFiltersAndSort();
+    _queuePendingDelete([present]);
+  }
 
-    var undone = false;
+  /// 数秒以内に連続して削除すると、後から表示したSnackBarが前のSnackBarを
+  /// 上書きしてしまい、前の削除の「元に戻す」が押せなくなる問題があった。
+  /// 未確定の削除を1つのバッチにまとめ、最新のSnackBarが全件分の「元に戻す」
+  /// を担うようにすることで、常に直近のSnackBarから全てを取り消せるようにする。
+  void _queuePendingDelete(List<Map<String, dynamic>> presents) {
+    _pendingDeleteItems.addAll(presents);
+    final myGeneration = ++_deleteBatchGeneration;
     const undoWindow = Duration(seconds: 4);
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('削除しました'),
+        content: Text('${_pendingDeleteItems.length}件削除しました'),
         duration: undoWindow,
         action: SnackBarAction(
           label: '元に戻す',
           onPressed: () {
-            undone = true;
             if (!mounted) return;
-            _presentList.add(present);
+            _presentList.addAll(_pendingDeleteItems);
+            _pendingDeleteItems.clear();
+            _deleteBatchGeneration++;
             _applyFiltersAndSort();
           },
         ),
@@ -1920,19 +2066,25 @@ class _PresentListState extends State<PresentList> {
     );
 
     Future.delayed(undoWindow, () async {
-      if (undone) return;
-      try {
-        final wasQueuedOffline =
-            await widget.presentService.deletePresent(presentId);
-        if (wasQueuedOffline && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('オフラインのため削除を保留しました。オンラインになると自動で反映されます。'),
-            ),
-          );
+      if (myGeneration != _deleteBatchGeneration) return;
+      final toDelete = List<Map<String, dynamic>>.from(_pendingDeleteItems);
+      _pendingDeleteItems.clear();
+      var queuedOffline = false;
+      for (final present in toDelete) {
+        try {
+          final wasQueuedOffline = await widget.presentService
+              .deletePresent(present['present_id'].toString());
+          if (wasQueuedOffline) queuedOffline = true;
+        } catch (e) {
+          presentLogger.warning('削除の確定に失敗しました: $e');
         }
-      } catch (e) {
-        presentLogger.warning('削除の確定に失敗しました: $e');
+      }
+      if (queuedOffline && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('オフラインのため削除を保留しました。オンラインになると自動で反映されます。'),
+          ),
+        );
       }
     });
   }
@@ -2003,36 +2155,7 @@ class _PresentListState extends State<PresentList> {
       _selectionMode = false;
     });
     _applyFiltersAndSort();
-
-    var undone = false;
-    const undoWindow = Duration(seconds: 4);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${removed.length}件削除しました'),
-        duration: undoWindow,
-        action: SnackBarAction(
-          label: '元に戻す',
-          onPressed: () {
-            undone = true;
-            if (!mounted) return;
-            _presentList.addAll(removed);
-            _applyFiltersAndSort();
-          },
-        ),
-      ),
-    );
-
-    Future.delayed(undoWindow, () async {
-      if (undone) return;
-      for (final p in removed) {
-        try {
-          await widget.presentService
-              .deletePresent(p['present_id'].toString());
-        } catch (e) {
-          presentLogger.warning('一括削除の確定に失敗しました: $e');
-        }
-      }
-    });
+    _queuePendingDelete(removed);
   }
 
   /// 選択中の記録のジャンルをまとめて1つに変更する。
@@ -2138,6 +2261,7 @@ class _PresentListState extends State<PresentList> {
         children: [
           _buildTypeToggle(),
           _buildFilterAndSortRow(),
+          if (_brandDuplicatePair != null) _buildBrandDuplicateBanner(),
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())

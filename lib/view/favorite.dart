@@ -21,6 +21,10 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   bool _isOfflineFallback = false;
   bool _initialLoading = true;
   static const String _favoriteItemsCacheKey = 'favorite_items_cache';
+  bool _selectionMode = false;
+  Set<String> _selectedIds = {};
+  final List<Map<String, dynamic>> _pendingRemoveItems = [];
+  int _removeBatchGeneration = 0;
 
   // フィルター・ソート用の変数（homeと同じ）
   String _sortBy = 'item_price_low';
@@ -192,7 +196,113 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
       }
     });
 
+    // フィルター・ソートの変更で表示が変わった際、選択中の項目が画面から
+    // 消えてしまうことがある。選択中のまま気づかず一括削除すると、見えて
+    // いない項目を誤って操作してしまうため、表示されなくなった項目は選択
+    // から外す。
+    if (_selectionMode) {
+      final visibleIds =
+          _filteredList.map((item) => item['item_id']?.toString() ?? '').toSet();
+      _selectedIds.removeWhere((id) => !visibleIds.contains(id));
+      if (_selectedIds.isEmpty) _selectionMode = false;
+    }
+
     setState(() {});
+  }
+
+  void _toggleSelectionMode() {
+    setState(() {
+      _selectionMode = !_selectionMode;
+      _selectedIds.clear();
+    });
+  }
+
+  void _toggleItemSelection(String itemId) {
+    setState(() {
+      if (_selectedIds.contains(itemId)) {
+        _selectedIds.remove(itemId);
+        if (_selectedIds.isEmpty) _selectionMode = false;
+      } else {
+        _selectedIds.add(itemId);
+      }
+    });
+  }
+
+  /// 選択中のお気に入りをまとめて削除する。「元に戻す」付きのSnackBarを数秒
+  /// 表示し、その間にタップされなければ実際の削除を実行する（Undo対応）。
+  Future<void> _bulkRemoveFavorites() async {
+    final ids = Set<String>.from(_selectedIds);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${ids.length}件をお気に入りから削除しますか？'),
+        content: const Text('削除後、数秒以内なら取り消せます。'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('キャンセル')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: AppColors.errorColor),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('削除する'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    final removed = _itemList
+        .where((item) => ids.contains(item['item_id']?.toString()))
+        .toList();
+    _itemList.removeWhere((item) => ids.contains(item['item_id']?.toString()));
+    setState(() {
+      _selectedIds.clear();
+      _selectionMode = false;
+    });
+    _applyFiltersAndSort();
+    _queuePendingRemove(removed);
+  }
+
+  /// 数秒以内に連続して削除すると、後から表示したSnackBarが前のSnackBarを
+  /// 上書きしてしまい、前の削除の「元に戻す」が押せなくなる問題を避けるため、
+  /// 未確定の削除を1つのバッチにまとめ、最新のSnackBarが全件分の「元に戻す」
+  /// を担うようにする（memo.dartの削除Undoと同じ考え方）。
+  void _queuePendingRemove(List<Map<String, dynamic>> items) {
+    _pendingRemoveItems.addAll(items);
+    final myGeneration = ++_removeBatchGeneration;
+    const undoWindow = Duration(seconds: 4);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${_pendingRemoveItems.length}件をお気に入りから削除しました'),
+        duration: undoWindow,
+        action: SnackBarAction(
+          label: '元に戻す',
+          onPressed: () {
+            if (!mounted) return;
+            _itemList.addAll(_pendingRemoveItems);
+            _pendingRemoveItems.clear();
+            _removeBatchGeneration++;
+            _applyFiltersAndSort();
+          },
+        ),
+      ),
+    );
+
+    Future.delayed(undoWindow, () async {
+      if (myGeneration != _removeBatchGeneration) return;
+      final toRemove = List<Map<String, dynamic>>.from(_pendingRemoveItems);
+      _pendingRemoveItems.clear();
+      final ids = toRemove
+          .map((item) => item['item_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      try {
+        await FavoriteService.instance.removeFavorites(ids);
+      } catch (e) {
+        appLogger.warning('お気に入りの一括削除の確定に失敗しました: $e');
+      }
+    });
   }
 
   Future<void> _openFilterDialog() async {
@@ -444,8 +554,19 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('お気に入り', style: TextStyle(fontSize: 18)),
+        title: Text(
+          _selectionMode ? '${_selectedIds.length}件選択中' : 'お気に入り',
+          style: const TextStyle(fontSize: 18),
+        ),
         toolbarHeight: 40.0,
+        actions: [
+          if (_filteredList.isNotEmpty)
+            IconButton(
+              icon: Icon(_selectionMode ? Icons.close : Icons.checklist),
+              tooltip: _selectionMode ? '選択を終了' : 'まとめて削除',
+              onPressed: _toggleSelectionMode,
+            ),
+        ],
         flexibleSpace: Stack(
           children: [
             Positioned(
@@ -584,29 +705,75 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                           return const SizedBox.shrink();
                         }
                         final item = _filteredList[itemIndex];
+                        final itemId = item['item_id']?.toString() ?? '';
                         return ItemCard(
                           item: item,
-                          itemId: item['item_id']?.toString() ?? '',
+                          itemId: itemId,
                           index: itemIndex,
+                          selectionMode: _selectionMode,
+                          selected: _selectedIds.contains(itemId),
                           onFavoriteChanged: () {
                             _loadFavoriteItems();
                           },
                           onTap: () {
+                            if (_selectionMode) {
+                              _toggleItemSelection(itemId);
+                              return;
+                            }
                             Navigator.push(
                               context,
                               MaterialPageRoute(
                                 builder: (context) =>
-                                    ItemDetailScreen(itemId: item['item_id']?.toString() ?? ''),
+                                    ItemDetailScreen(itemId: itemId),
                               ),
                             );
+                          },
+                          onLongPress: () {
+                            if (!_selectionMode) {
+                              setState(() {
+                                _selectionMode = true;
+                                _selectedIds = {itemId};
+                              });
+                            } else {
+                              _toggleItemSelection(itemId);
+                            }
                           },
                         );
                       },
                     ),
               ),
             ),
+            if (_selectionMode) _buildSelectionBar(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildSelectionBar() {
+    final hasSelection = _selectedIds.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.greyMedium)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${_selectedIds.length}件選択中',
+              style: const TextStyle(fontSize: 13, color: AppColors.blackLight),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: hasSelection ? _bulkRemoveFavorites : null,
+            icon: const Icon(Icons.delete_outline,
+                size: 18, color: AppColors.errorColor),
+            label:
+                const Text('削除', style: TextStyle(color: AppColors.errorColor)),
+          ),
+        ],
       ),
     );
   }
