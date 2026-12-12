@@ -33,6 +33,13 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- AdMob: ca-app-pub-3940256099942544~3347511713 はGoogleが配布している
+             テスト用App IDのプレースホルダー。これが無いとgoogle_mobile_adsが
+             実行時にクラッシュするため、Android向けにビルドする場合は必ず
+             自分のAdMobアカウントで作成した本番用App IDに差し替えること。 -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

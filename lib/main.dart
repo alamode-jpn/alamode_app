@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart'
     show FlutterErrorDetails, PlatformDispatcher;
 import 'package:logging/logging.dart';
+import 'package:alamode_app/services/ad_service.dart';
 import 'package:alamode_app/view/home.dart';
 import 'package:alamode_app/view/favorite.dart';
 import 'package:alamode_app/view/memo.dart';
@@ -93,6 +94,9 @@ void main() async {
     anonKey:
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJkbXRpbWdpcXRjeGltY2thZ2xlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njk5NTkwNDAsImV4cCI6MjA4NTUzNTA0MH0.rolHffP2nRWabyhuJxN4Vsx7uuxaYRpaDXpcpGQ0xUw',
   );
+
+  // Web（adsSupportedOnThisPlatform=false）では何もしないスタブが呼ばれる。
+  await initializeAds();
 
   // メール確認リンク・マジックリンクのクリックでセッションが確立した場合など、
   // signIn()/signUp()を経由しないログイン検知にも対応するグローバルリスナー。
@@ -306,8 +310,8 @@ Widget buildStarRating(BuildContext context, num rating, {double size = 20}) {
 }
 
 class AdUtils {
-  // Google AdSenseの審査通過後にtrueにする（現状は広告枠自体を非表示にしている）。
-  static const bool adsEnabled = false;
+  // モバイル（iOS/Android）ではtrue、Web（google_mobile_ads未対応）ではfalse。
+  static const bool adsEnabled = adsSupportedOnThisPlatform;
 
   static int calculateListItemCount(int itemCount) {
     if (itemCount <= 3) return itemCount;
@@ -323,77 +327,7 @@ class AdUtils {
     return listIndex - adCount;
   }
 
-  static Widget buildAdBanner() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-      height: 80,
-      decoration: BoxDecoration(
-        color: AppColors.greyMedium.withValues(alpha: 0.8),
-        border: Border.all(color: AppColors.greyMedium, width: 1),
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.greyMedium.withValues(alpha: 0.8),
-            spreadRadius: 0,
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          Container(
-            width: double.infinity,
-            height: double.infinity,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [AppColors.greyLight, AppColors.greyMedium],
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Center(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.ads_click, color: AppColors.blackLight, size: 20),
-                  SizedBox(width: 8),
-                  Text(
-                    'スポンサード',
-                    style: TextStyle(
-                      color: AppColors.blackLight,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            top: 6,
-            right: 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.greyDark,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: const Text(
-                '広告',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  static Widget buildAdBanner() => buildBannerAdWidget();
 }
 
 class MainApp extends StatefulWidget {
@@ -410,8 +344,12 @@ class _MainAppState extends State<MainApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _checkFirstLaunchPrompt());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // ATT（トラッキング許可）のダイアログと初回案内ダイアログが重なって
+      // 表示されないよう、ATTの選択が終わってから案内ダイアログを出す。
+      await requestTrackingAuthorizationIfNeeded();
+      await _checkFirstLaunchPrompt();
+    });
   }
 
   Future<void> _checkFirstLaunchPrompt() async {
