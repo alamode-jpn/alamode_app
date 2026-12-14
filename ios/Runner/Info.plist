@@ -54,11 +54,8 @@
     <string>https</string>
     <string>http</string>
 </array>
-	<!-- AdMob: ca-app-pub-3940256099942544~1458002511 はGoogleが配布している
-	     テスト用App IDのプレースホルダー。実際に申請する前に、必ず自分の
-	     AdMobアカウントで作成した本番用App IDに差し替えること。 -->
 	<key>GADApplicationIdentifier</key>
-	<string>ca-app-pub-3940256099942544~1458002511</string>
+	<string>ca-app-pub-2843604014881882~1307710092</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>この端末の情報を、お客様に合った広告を表示するために使用します</string>
 	<key>SKAdNetworkItems</key>
