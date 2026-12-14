@@ -5,10 +5,11 @@ import 'package:app_tracking_transparency/app_tracking_transparency.dart';
 
 const bool adsSupportedOnThisPlatform = true;
 
-/// Googleがテスト用に配布している公開の広告ユニットID。
-/// 審査申請の前に、AdMobで作成した自分の本番用広告ユニットIDに差し替えること。
+/// iOSは本番用（AdMobで作成したバナー広告ユニット）。
+/// AndroidはまだAdMobにアプリ登録していないため、Googleのテスト用IDの
+/// ままにしてある（登録済みの本番用IDが発行されたら差し替えること）。
 String get _bannerAdUnitId => Platform.isIOS
-    ? 'ca-app-pub-3940256099942544/2934735716'
+    ? 'ca-app-pub-2843604014881882/4952129997'
     : 'ca-app-pub-3940256099942544/6300978111';
 
 Future<void> initializeAds() async {
