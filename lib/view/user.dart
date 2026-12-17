@@ -898,7 +898,7 @@ class _UserScreenState extends State<UserScreen> {
         'icon': Icons.people_outline,
       },
       {
-        'title': 'データのバックアップ',
+        'title': 'データのエクスポート',
         'icon': Icons.download_outlined,
       },
       {
@@ -1041,7 +1041,7 @@ class _UserScreenState extends State<UserScreen> {
         Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const PersonManagementScreen()));
         return;
-      case 'データのバックアップ':
+      case 'データのエクスポート':
         _exportBackup();
         return;
       case 'アプリについて':
@@ -1074,6 +1074,28 @@ class _UserScreenState extends State<UserScreen> {
   /// 自分で控えを取っておける手段として用意した（復元機能ではなく、
   /// 万一の際に運営へ問い合わせる際の手元の記録という位置づけ）。
   Future<void> _exportBackup() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('データのエクスポート'),
+        content: const Text(
+          '贈った・もらったお菓子の記録（お菓子の名前・ブランド・金額・メモ・'
+          '相手・日付・リアクション等）を、JSON形式のファイルとしてダウンロード'
+          'します。\n\n'
+          '※ このファイルをアプリへ読み込んで復元する機能は現在ありません。'
+          '内容を確認・保管しておく用途でご利用ください。',
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('キャンセル')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('ダウンロード')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     try {
       final presents = await PresentManagementService().getAllPresents();
       final payload = {
@@ -1089,16 +1111,16 @@ class _UserScreenState extends State<UserScreen> {
           '${now.day.toString().padLeft(2, '0')}_'
           '${now.hour.toString().padLeft(2, '0')}'
           '${now.minute.toString().padLeft(2, '0')}';
-      await downloadJson('alamode_backup_$stamp.json', jsonStr);
+      await downloadJson('alamode_export_$stamp.json', jsonStr);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('バックアップをダウンロードしました')),
+          const SnackBar(content: Text('エクスポートしたファイルをダウンロードしました')),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('バックアップに失敗しました: $e')),
+          SnackBar(content: Text('エクスポートに失敗しました: $e')),
         );
       }
     }

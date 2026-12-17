@@ -451,7 +451,9 @@ class _MainAppState extends State<MainApp> {
       case 0:
         return const HomeScreen();
       case 1:
-        return const FavoriteScreen();
+        return FavoriteScreen(
+          onNavigateToSearch: () => setState(() => _selectedIndex = 0),
+        );
       case 2:
         return PresentList(
           presentService: widget.presentService,

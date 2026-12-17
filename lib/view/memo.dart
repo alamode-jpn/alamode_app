@@ -203,10 +203,10 @@ class CommonWidgets {
   static const List<String> conditionKeys = ['個包装', '常温', 'オンライン購入', '洋酒'];
 
   static const Map<String, Map<String, String>> conditionLabels = {
-    '個包装':       {'unknown': '個包装',       'yes': '個包装あり',     'no': '個包装なし'},
-    '常温':         {'unknown': '常温',         'yes': '常温保存',       'no': '要冷蔵・冷凍'},
-    'オンライン購入': {'unknown': 'オンライン購入', 'yes': 'オンライン購入可', 'no': 'オンライン購入不可'},
-    '洋酒':         {'unknown': '洋酒',         'yes': '洋酒不使用',     'no': '洋酒使用'},
+    '個包装':       {'unknown': '個包装（未設定）',       'yes': '個包装あり',     'no': '個包装なし'},
+    '常温':         {'unknown': '常温（未設定）',         'yes': '常温保存',       'no': '要冷蔵・冷凍'},
+    'オンライン購入': {'unknown': 'オンライン購入（未設定）', 'yes': 'オンライン購入可', 'no': 'オンライン購入不可'},
+    '洋酒':         {'unknown': '洋酒（未設定）',         'yes': '洋酒不使用',     'no': '洋酒使用'},
     // 以下2つはitemテーブルのみ（管理者が設定）の項目で、useritemの条件選択には含まれない
     '限定':         {'unknown': '限定',         'yes': '数量・期間限定',  'no': '通常販売'},
     '実店舗':       {'unknown': '実店舗',       'yes': '実店舗あり',     'no': 'オンライン限定'},
@@ -2047,7 +2047,14 @@ class _PresentListState extends State<PresentList> {
       _handlePendingDelete(result['present'] as Map<String, dynamic>);
       return;
     }
-    if (result == true) await _loadPresentList();
+    if (result == true) {
+      await _loadPresentList();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('保存しました')),
+        );
+      }
+    }
   }
 
   /// 削除の確定前に「元に戻す」付きのSnackBarを数秒表示し、その間にタップ
@@ -2341,7 +2348,14 @@ class _PresentListState extends State<PresentList> {
               ),
             ),
           );
-          if (result == true) await _loadPresentList();
+          if (result == true) {
+            await _loadPresentList();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('保存しました')),
+              );
+            }
+          }
         },
         child: const Icon(Icons.add),
       ),
@@ -3857,7 +3871,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                   flex: 2,
                   child: TextFormField(
                     controller: _controllers['present_price']!,
-                    decoration: CommonWidgets.buildInputDecoration('金額', context: context),
+                    decoration: CommonWidgets.buildInputDecoration('金額（税込）', context: context),
                     keyboardType: TextInputType.number,
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,

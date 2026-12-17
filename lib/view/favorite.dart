@@ -8,7 +8,8 @@ import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/services/favorite_service.dart';
 
 class FavoriteScreen extends StatefulWidget {
-  const FavoriteScreen({super.key});
+  final VoidCallback? onNavigateToSearch;
+  const FavoriteScreen({super.key, this.onNavigateToSearch});
 
   @override
   _FavoriteScreenState createState() => _FavoriteScreenState();
@@ -686,13 +687,20 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                             children: [
                               const Text(
                                 'まだお気に入りがありません',
-                                style: TextStyle(fontSize: 15, color: AppColors.blackLight),
+                                style: TextStyle(fontSize: 15, color: AppColors.blackDark),
                               ),
                               const SizedBox(height: 8),
                               const Text(
                                 'Search からハートを押して登録できます',
-                                style: TextStyle(fontSize: 12, color: AppColors.greyDark),
+                                style: TextStyle(fontSize: 13, color: AppColors.blackLight),
                               ),
+                              const SizedBox(height: 20),
+                              if (widget.onNavigateToSearch != null)
+                                ElevatedButton.icon(
+                                  onPressed: widget.onNavigateToSearch,
+                                  icon: const Icon(Icons.search, size: 18),
+                                  label: const Text('お菓子を探す'),
+                                ),
                             ],
                           ),
                         ),
