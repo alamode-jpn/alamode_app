@@ -111,7 +111,19 @@
           gold: '#cfb346',
           green: '#c9d406'
         };
-        var key = localStorage.getItem('flutter.theme_key') || 'blue';
+        // SharedPreferences(web)はjson.encode()を通して保存するため、
+        // localStorageの生の値は"blue"のようにダブルクォート付きの文字列に
+        // なっている。JSON.parseせずに生の値をキーとして使うと常に
+        // 一致せずデフォルト(blue)にフォールバックしてしまう。
+        var rawValue = localStorage.getItem('flutter.theme_key');
+        var key = 'blue';
+        if (rawValue) {
+          try {
+            key = JSON.parse(rawValue) || 'blue';
+          } catch (e) {
+            key = 'blue';
+          }
+        }
         var color = themeColors[key] || themeColors.blue;
         var spinner = document.getElementById('splash-spinner');
         if (spinner) spinner.style.borderTopColor = color;
