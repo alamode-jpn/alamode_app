@@ -68,7 +68,7 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
   Future<void> _signup() async {
     if (_signupNameCtrl.text.trim().isEmpty) {
-      setState(() => _signupError = 'お名前を入力してください');
+      setState(() => _signupError = 'ユーザー名を入力してください');
       return;
     }
     if (_signupEmailCtrl.text.trim().isEmpty) {

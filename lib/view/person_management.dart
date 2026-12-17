@@ -323,7 +323,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
                               padding: EdgeInsets.only(top: 80),
                               child: Text(
                                 'まだ人物が登録されていません。\n'
-                                'Memoで「贈った相手」を入力すると、ここに表示されます。',
+                                'Memoで「贈った相手／贈ってくれた人」を入力すると、ここに表示されます。',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(color: AppColors.blackLight),
                               ),

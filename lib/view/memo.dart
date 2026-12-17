@@ -3252,7 +3252,9 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         children: [
           Expanded(
             child: Text(
-              _isPublic ? '他のユーザーにもおすすめとして表示する' : '自分だけに表示（非公開）',
+              _isPublic
+                  ? 'この投稿の写真は他のユーザーにもおすすめとして表示されます\n（お名前・金額・メモなど写真以外の内容は公開されません）'
+                  : '写真を含め、自分だけに表示されます（非公開）',
               style: const TextStyle(fontSize: 13, color: AppColors.blackDark),
             ),
           ),
@@ -3914,6 +3916,14 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 if (AuthService.instance.isLoggedIn) ...[
                   const SizedBox(height: 12),
                   _buildPublicToggle(),
+                ] else if (_pickedFiles.isNotEmpty ||
+                    _existingImageUrls.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    '※ 未ログインのため、写真はこの端末にのみ保存され、'
+                    '他のユーザーには表示されません。',
+                    style: TextStyle(fontSize: 12, color: AppColors.blackLight),
+                  ),
                 ],
               ],
             ),
