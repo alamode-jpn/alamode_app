@@ -918,7 +918,7 @@ class _UserScreenState extends State<UserScreen> {
         'icon': Icons.contact_support_outlined,
       },
       {
-        'title': '運営会社・利用規約',
+        'title': '運営事務局・利用規約',
         'icon': Icons.business_outlined,
       },
       {
@@ -1059,7 +1059,7 @@ class _UserScreenState extends State<UserScreen> {
       case 'お問い合わせ':
         screen = _buildContactScreen();
         break;
-      case '運営会社・利用規約':
+      case '運営事務局・利用規約':
         Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const TermsScreen()));
         return;

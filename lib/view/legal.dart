@@ -81,6 +81,7 @@ class TermsScreen extends StatelessWidget {
             '2. 変更後の規約は、本サービス内への掲載その他当方が適当と判断する方法により周知した時点から効力を生じます。'),
     _Section('第13条（準拠法・裁判管轄）',
         '本規約は日本法に準拠し、本サービスに関する紛争は東京地方裁判所を第一審の専属的合意管轄裁判所とします。'),
+    _Section('第14条（お問い合わせ）', '本規約に関するお問い合わせは、本サービス内のお問い合わせフォームよりご連絡ください。'),
   ];
 
   @override
@@ -100,39 +101,6 @@ class TermsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-/*            // 運営者情報カード
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.cardBackground,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: const [BoxShadow(color: AppColors.shadowColor, blurRadius: 12, offset: Offset(0, 4))],
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(color: primary, borderRadius: BorderRadius.circular(8)),
-                          child: const Icon(Icons.business, color: Colors.white, size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text('運営者情報',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.blackDark)),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _buildInfoRow('事業者名', '合同会社カイエ Cahier'),
-                    _buildInfoRow('事業内容', 'モバイルアプリケーションの企画・開発・運営'),
-                    _buildInfoRow('連絡先', 'メールアドレス：aaa@gmail.com'),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 20), */
             // 利用規約カード
             Container(
               decoration: BoxDecoration(
@@ -182,7 +150,7 @@ class TermsScreen extends StatelessWidget {
                           Icon(Icons.update,
                               color: AppColors.blackDark, size: 16),
                           SizedBox(width: 8),
-                          Text('最終更新日：2026年○月○日',
+                          Text('最終更新日：2026年12月17日',
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
@@ -381,7 +349,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                           Icon(Icons.update,
                               color: AppColors.blackDark, size: 16),
                           SizedBox(width: 8),
-                          Text('最終更新日：2026年○月○日',
+                          Text('最終更新日：2026年12月17日',
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
