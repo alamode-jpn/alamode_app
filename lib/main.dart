@@ -232,6 +232,15 @@ class MyApp extends StatelessWidget {
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: AppColors.primaryColor,
     ),
+    // デスクトップ等の広い画面でダイアログ・ボトムシートが画面幅いっぱいに
+    // 広がらないよう、本体(ResponsiveWidthBox)と同じ760pxを上限にする。
+    // 画面が760pxより狭い場合は自動的に画面幅に収まる。
+    dialogTheme: const DialogThemeData(
+      constraints: BoxConstraints(maxWidth: 760),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      constraints: BoxConstraints(maxWidth: 760),
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.blackDark,
@@ -390,14 +399,29 @@ class _MainAppState extends State<MainApp> {
           ],
         ),
         padding: const EdgeInsets.fromLTRB(0, 5, 0, 8),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _buildFooterIconWithText(Icons.search_rounded, "Search", 0),
-            _buildFooterIconWithText(Icons.favorite_rounded, "Fav", 1),
-            _buildFooterIconWithText(Icons.edit_rounded, "Memo", 2),
-            _buildFooterIconWithText(Icons.settings_rounded, "Setting", 3),
-          ],
+        // デスクトップ等の広い画面では、本体(ResponsiveWidthBox)と同じ760px
+        // に幅を合わせる。bottomNavigationBarの中身をCenter+ConstrainedBox
+        // で絞ると(スロット自体を差し替えていなくても)アプリ全体の描画が
+        // 止まることが判明したため、ヘッダーの左右グレー帯と同じ
+        // LayoutBuilderで必要な左右paddingだけを計算するパターンで
+        // 幅を絞る。左右の余白はContainerの白背景のまま(模様は敷かない)。
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final sidePadding =
+                ((constraints.maxWidth - 760) / 2).clamp(0.0, double.infinity);
+            return Padding(
+              padding: EdgeInsets.symmetric(horizontal: sidePadding),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildFooterIconWithText(Icons.search_rounded, "Search", 0),
+                  _buildFooterIconWithText(Icons.favorite_rounded, "Fav", 1),
+                  _buildFooterIconWithText(Icons.edit_rounded, "Memo", 2),
+                  _buildFooterIconWithText(Icons.settings_rounded, "Setting", 3),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );

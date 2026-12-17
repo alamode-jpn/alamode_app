@@ -986,7 +986,7 @@ class _UserScreenState extends State<UserScreen> {
                         ),
                         child: Icon(
                           item['icon'] as IconData,
-                          color: AppColors.blackDark,
+                          color: Theme.of(context).primaryColor,
                           size: 20,
                         ),
                       ),

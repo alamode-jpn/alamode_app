@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:alamode_app/main.dart';
 import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
+import 'package:alamode_app/widgets/card_image_band.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:alamode_app/services/favorite_service.dart';
@@ -1356,12 +1357,12 @@ class ItemCard extends StatelessWidget {
                   top: BorderSide(color: AppColors.greyMedium, width: 0.5),
                   bottom: BorderSide(color: AppColors.greyMedium, width: 1),
                 ),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
-              color: AppColors.greyMedium.withValues(alpha: 0.8),
+              color: AppColors.shadowColor,
               spreadRadius: 0,
-              blurRadius: 4,
-              offset: const Offset(0, 2),
+              blurRadius: 6,
+              offset: Offset(0, 2),
             ),
           ],
         ),
@@ -1373,7 +1374,10 @@ class ItemCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildItemHeader(context),
-                  _buildItemImages(context, item),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: _buildItemImages(context, item),
+                  ),
                   _buildItemFooter(currencyFormat, item),
                 ],
               ),
@@ -1493,56 +1497,40 @@ class ItemCard extends StatelessWidget {
   Widget _buildItemImages(BuildContext context, Map<String, dynamic> item) {
     final ownImages = ItemImageService.ownImageUrls(item);
     if (ownImages.isNotEmpty) {
-      return _buildImageRow(context, ownImages);
+      return _buildImageBand(context, ownImages, item);
     }
     return FutureBuilder<List<String>>(
       future: ItemImageService.resolveImageUrls(item),
       builder: (context, snapshot) {
         final imageUrls = snapshot.data ?? [];
-        if (imageUrls.isEmpty) {
-          return CategoryPlaceholder(
-            category: item['item_category'] as String?,
-            height: 90,
-          );
-        }
-        return _buildImageRow(context, imageUrls);
+        return _buildImageBand(context, imageUrls, item);
       },
     );
   }
 
-  Widget _buildImageRow(BuildContext context, List<String> imageUrls) {
-    return Row(
-      children: [
-        for (int i = 0; i < imageUrls.length; i++)
-          Expanded(
-            child: Container(
-              margin: EdgeInsets.only(right: i < imageUrls.length - 1 ? 1 : 0),
-              height: 90,
-              color: AppColors.warmWhite,
-              child: CachedNetworkImage(
-                imageUrl: imageUrls[i],
-                fit: BoxFit.contain,
-                placeholder: (context, url) => Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Theme.of(context).primaryColor,
-                  ),
-                ),
-                errorWidget: (context, url, error) => Container(
-                  color: AppColors.greyLight,
-                  child: const Center(
-                    child: Icon(Icons.image_not_supported_outlined,
-                        size: 40, color: AppColors.greyDark),
-                  ),
-                ),
-                memCacheWidth: 240,
-                memCacheHeight: 240,
-                maxWidthDiskCache: 240,
-                maxHeightDiskCache: 240,
-              ),
-            ),
+  Widget _buildImageBand(
+      BuildContext context, List<String> imageUrls, Map<String, dynamic> item) {
+    return CardImageBand(
+      imageUrls: imageUrls,
+      categories: [item['item_category'] as String?],
+      imageBuilder: (context, url) => CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.cover,
+        placeholder: (context, url) => const Center(
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        errorWidget: (context, url, error) => Container(
+          color: AppColors.greyLight,
+          child: const Center(
+            child: Icon(Icons.image_not_supported_outlined,
+                size: 40, color: AppColors.greyDark),
           ),
-      ],
+        ),
+        memCacheWidth: 400,
+        memCacheHeight: 400,
+        maxWidthDiskCache: 400,
+        maxHeightDiskCache: 400,
+      ),
     );
   }
 
@@ -2828,15 +2816,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               ...details,
               const SizedBox(height: 16),
               Text(
-                '※情報は正確ではない場合がございます。必ず公式サイトや店舗にてご確認ください。\n'
-                '・賞味期限は購入時点でのものではなく目安のため、直接購入時にご確認ください。\n'
-                '・常温とは室温すべてが適した温度とは限らないため、直接購入時にご確認ください。\n'
-                '・価格は登録時点の情報のため、実際の販売価格と異なる場合があります。\n'
-                '・個包装の有無は商品のリニューアル等により変更される場合があります。\n'
-                '・オンライン購入の可否は販売状況により変わる場合があります。\n'
-                '・洋酒の使用有無は商品のリニューアル等により変更される場合があります。\n'
-                '・数量・期間限定の情報は登録時点のものです。販売が終了している場合があります。\n'
-                '・実店舗での取り扱いは店舗により異なる場合があります。',
+                '※情報は変更される場合があります。購入前に公式サイトや店舗でご確認ください。',
                 style: TextStyle(
                   fontSize: 11,
                   color: AppColors.blackLight.withValues(alpha: 0.8),

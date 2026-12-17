@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alamode_app/main.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
+import 'package:alamode_app/widgets/card_image_band.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/view/auth.dart';
@@ -518,7 +519,8 @@ class CommonWidgets {
     );
   }
 
-  static Widget buildImage(String? imageUrl, PresentManagementService service) {
+  static Widget buildImage(String? imageUrl, PresentManagementService service,
+      {BoxFit fit = BoxFit.contain}) {
     if (imageUrl == null) {
       return Container(
         color: AppColors.greyLight,
@@ -531,7 +533,7 @@ class CommonWidgets {
         color: AppColors.warmWhite,
         child: CachedNetworkImage(
           imageUrl: imageUrl,
-          fit: BoxFit.contain,
+          fit: fit,
           errorWidget: (context, url, error) => Container(
             color: AppColors.greyLight,
             child: const Icon(Icons.image, color: AppColors.greyLight),
@@ -548,8 +550,8 @@ class CommonWidgets {
           return Container(
             color: AppColors.warmWhite,
             child: kIsWeb
-                ? Image.memory(base64Decode(snapshot.data!), fit: BoxFit.contain)
-                : Image.file(File(snapshot.data!), fit: BoxFit.contain),
+                ? Image.memory(base64Decode(snapshot.data!), fit: fit)
+                : Image.file(File(snapshot.data!), fit: fit),
           );
         }
         return Container(
@@ -1853,7 +1855,7 @@ class _PresentListState extends State<PresentList> {
             BoxShadow(
               color: AppColors.shadowColor,
               spreadRadius: 0,
-              blurRadius: 8,
+              blurRadius: 6,
               offset: Offset(0, 2),
             ),
           ],
@@ -1866,7 +1868,10 @@ class _PresentListState extends State<PresentList> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _buildPresentHeader(present),
-                  _buildPresentImages(present['present_imageurl'], present['present_genre']),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: _buildPresentImages(present),
+                  ),
                   _buildPresentFooter(present),
                 ],
               ),
@@ -1899,34 +1904,23 @@ class _PresentListState extends State<PresentList> {
     );
   }
 
-  Widget _buildPresentImages(String? imageUrl, String? genre) {
-    if (imageUrl != null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: SizedBox(
-            height: 120,
-            width: double.infinity,
-            child: CommonWidgets.buildImage(imageUrl, widget.presentService),
-          ),
-        ),
-      );
-    }
-    if (genre == null || genre.isEmpty) {
-      return CategoryPlaceholder(category: null, height: 100);
-    }
-    final categories = genre.split(', ').where((s) => s.isNotEmpty).take(3).toList();
-    if (categories.length == 1) {
-      return CategoryPlaceholder(category: categories[0], height: 100);
-    }
-    return SizedBox(
-      height: 100,
-      child: Row(
-        children: categories.map((cat) => Expanded(
-          child: CategoryPlaceholder(category: cat, height: 100),
-        )).toList(),
-      ),
+  Widget _buildPresentImages(Map<String, dynamic> present) {
+    final imageUrls = [
+      present['present_imageurl'],
+      present['present_imageurl2'],
+      present['present_imageurl3'],
+    ].whereType<String>().toList();
+
+    final genre = present['present_genre'] as String?;
+    final categories = (genre == null || genre.isEmpty)
+        ? const <String?>[null]
+        : genre.split(', ').where((s) => s.isNotEmpty).take(3).toList();
+
+    return CardImageBand(
+      imageUrls: imageUrls,
+      categories: categories.isEmpty ? const [null] : categories,
+      imageBuilder: (context, url) =>
+          CommonWidgets.buildImage(url, widget.presentService, fit: BoxFit.cover),
     );
   }
 
@@ -3385,119 +3379,107 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     );
   }
 
+  // カードの画像帯(1枚目が主役、2・3枚目は均等な脇役)と同じ並びで見せる、
+  // 常に3枠固定のアップロードUI。空いている枠はタップで次の写真を追加できる。
   Widget _buildImageWidget() {
     final totalImages = _existingImageUrls.length + _pickedFiles.length;
-    final hasImages = totalImages > 0;
-    final containerHeight = hasImages ? 200.0 : 120.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          height: containerHeight,
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.inputBorderColor),
-            borderRadius: BorderRadius.circular(8),
-            color: AppColors.cardBackground,
-          ),
-          child: hasImages
-              ? Column(
+        SizedBox(
+          height: 200,
+          child: Row(
+            children: [
+              Expanded(flex: 3, child: _buildImageSlot(0, totalImages, isMain: true)),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: Column(
                   children: [
-                    Expanded(
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.all(8),
-                        itemCount: totalImages,
-                        itemBuilder: (context, index) {
-                          return Container(
-                            width: 160,
-                            margin: const EdgeInsets.only(right: 8),
-                            child: Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: SizedBox(
-                                    width: double.infinity,
-                                    height: double.infinity,
-                                    child: _buildImageAtIndex(index),
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 4,
-                                  right: 4,
-                                  child: GestureDetector(
-                                    onTap: () => _removeImage(index),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.errorColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.close,
-                                        color: Colors.white,
-                                        size: 16,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    if (totalImages < 3)
-                      Container(
-                        height: 40,
-                        width: double.infinity,
-                        margin: const EdgeInsets.all(8),
-                        child: ElevatedButton.icon(
-                          onPressed: _pickImage,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.greyMedium,
-                            foregroundColor: AppColors.blackLight,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                          icon: const Icon(Icons.add_photo_alternate),
-                          label: Text('画像を追加 (${totalImages}/3)'),
-                        ),
-                      ),
+                    Expanded(child: _buildImageSlot(1, totalImages)),
+                    const SizedBox(height: 8),
+                    Expanded(child: _buildImageSlot(2, totalImages)),
                   ],
-                )
-              : Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.add_photo_alternate,
-                        size: 40,
-                        color: AppColors.greyDark,
-                      ),
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        onPressed: _pickImage,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.greyMedium,
-                          foregroundColor: AppColors.blackLight,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                        ),
-                        child: const Text('画像を選択'),
-                      ),
-                    ],
-                  ),
                 ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         const Text(
-          '画像は最大3枚まで登録できます。',
+          '画像は最大3枚まで登録できます。1枚目がメインの写真として使われます。',
           style: TextStyle(
             fontSize: 12,
             color: AppColors.blackLight,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildImageSlot(int index, int totalImages, {bool isMain = false}) {
+    final filled = index < totalImages;
+    if (!filled) {
+      return GestureDetector(
+        onTap: totalImages < 3 ? _pickImage : null,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.inputBorderColor),
+            borderRadius: BorderRadius.circular(6),
+            color: AppColors.cardBackground,
+          ),
+          child: Center(
+            child: Icon(
+              Icons.add_photo_alternate,
+              size: isMain ? 36 : 22,
+              color: AppColors.greyDark,
+            ),
+          ),
+        ),
+      );
+    }
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: _buildImageAtIndex(index),
+          ),
+        ),
+        if (isMain)
+          Positioned(
+            left: 6,
+            bottom: 6,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: const Text(
+                'メイン',
+                style: TextStyle(fontSize: 10, color: Colors.white),
+              ),
+            ),
+          ),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: GestureDetector(
+            onTap: () => _removeImage(index),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: AppColors.errorColor,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.close,
+                color: Colors.white,
+                size: 16,
+              ),
+            ),
           ),
         ),
       ],
@@ -4009,6 +3991,38 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     );
   }
 
+  /// フォームのセクション見出し。下部ナビの英字表記(PinyonScript)と
+  /// 世界観をそろえるため、小さな筆記体の英語ラベルを和文見出しに添える。
+  Widget _buildSectionHeading(String english, String japanese) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            english,
+            style: TextStyle(
+              fontFamily: 'PinyonScript',
+              fontSize: 20,
+              color: Theme.of(context).primaryColor.withValues(alpha: 0.75),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            japanese,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: AppColors.blackLight,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFormTypeToggle() {
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
@@ -4039,6 +4053,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
           children: [
             _buildApprovalPrompt(),
             _buildFormTypeToggle(),
+            _buildSectionHeading('Name', 'お菓子の名前'),
             TextFormField(
               controller: _controllers['present_name']!,
               focusNode: _nameFocusNode,
@@ -4063,6 +4078,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               },
             ),
             const SizedBox(height: 24),
+            _buildSectionHeading('Brand', 'ブランド・会社名'),
             TextFormField(
               controller: _controllers['present_brand']!,
               focusNode: _brandFocusNode,
@@ -4091,6 +4107,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
             const SizedBox(height: 24),
             _buildGenreSelector(),
             const SizedBox(height: 24),
+            _buildSectionHeading('Price', '金額'),
             Row(
               children: [
                 Expanded(
@@ -4127,15 +4144,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  '画像',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.blackLight,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                _buildSectionHeading('Photo', '画像'),
                 _buildImageWidget(),
                 if (AuthService.instance.isLoggedIn) ...[
                   const SizedBox(height: 12),
@@ -4159,20 +4168,13 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               ],
             ),
             const SizedBox(height: 24),
+            _buildSectionHeading('Who', _presentType == 'sent' ? '贈った相手' : '贈ってくれた人'),
             _buildWhoField(whoLabel),
             const SizedBox(height: 24),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  '日付',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.blackLight,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                _buildSectionHeading('Date', '日付'),
                 GestureDetector(
                   onTap: () => _showDatePicker(context),
                   child: Container(
@@ -4228,15 +4230,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  reactionLabel,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.blackLight,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                _buildSectionHeading('Rating', reactionLabel),
                 CommonWidgets.buildReactionStar(
                   _presentReaction,
                   onTap: (starNumber) =>
@@ -4245,6 +4239,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               ],
             ),
             const SizedBox(height: 24),
+            _buildSectionHeading('Note', 'メモ'),
             TextFormField(
               controller: _controllers['present_memo']!,
               decoration: InputDecoration(
