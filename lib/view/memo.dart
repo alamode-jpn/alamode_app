@@ -995,7 +995,8 @@ class PresentManagementService {
       'present_name': useritem['useritem_name'] ?? '',
       'present_brand': useritem['useritem_brand'] ?? '',
       'present_genre': useritem['useritem_category'] ?? '',
-      'present_price': useritem['useritem_price'] ?? 0,
+      // 金額は未入力(null)と0円を区別するため、ここでは既定値を与えない。
+      'present_price': useritem['useritem_price'],
       'present_date': event['event_date'] ?? '',
       'present_who': who?['who_name'] ?? '',
       'present_reaction': event['event_reaction_rating'] ?? 0,
@@ -1027,7 +1028,7 @@ class PresentManagementService {
       'useritem_name': data['present_name'] ?? '',
       'useritem_brand': data['present_brand'] ?? '',
       'useritem_category': data['present_genre'] ?? '',
-      'useritem_price': data['present_price'] ?? 0,
+      'useritem_price': data['present_price'],
       'useritem_roomtemperature': condStates['常温'] == 'unknown' ? null : condStates['常温'],
       'useritem_individualwrapping': condStates['個包装'] == 'unknown' ? null : condStates['個包装'],
       'useritem_online': condStates['オンライン購入'] == 'unknown' ? null : condStates['オンライン購入'],
@@ -1070,7 +1071,7 @@ class PresentManagementService {
       'useritem_name': data['present_name'] ?? '',
       'useritem_brand': data['present_brand'] ?? '',
       'useritem_category': data['present_genre'] ?? '',
-      'useritem_price': data['present_price'] ?? 0,
+      'useritem_price': data['present_price'],
       'useritem_roomtemperature': condStates2['常温'] == 'unknown' ? null : condStates2['常温'],
       'useritem_individualwrapping': condStates2['個包装'] == 'unknown' ? null : condStates2['個包装'],
       'useritem_online': condStates2['オンライン購入'] == 'unknown' ? null : condStates2['オンライン購入'],
@@ -1530,13 +1531,18 @@ class _PresentListState extends State<PresentList> {
       if (!matchesOtherCondition) return false;
     }
 
-    // 価格フィルタリング
-    final presentPrice = present['present_price'] as int?;
-    if (presentPrice == null ||
-        presentPrice < _filterPriceMin ||
-        (_filterPriceMax < Constants.maxPriceFilter &&
-            presentPrice > _filterPriceMax)) {
-      return false;
+    // 価格フィルタリング。価格フィルターが実際に有効な場合のみ、金額未入力
+    // （null）の記録を除外する。フィルターが初期値（絞り込みなし）の場合は
+    // 金額未入力の記録も常に表示する。
+    final hasPriceFilterActive =
+        _filterPriceMin > 0 || _filterPriceMax < Constants.maxPriceFilter;
+    if (hasPriceFilterActive) {
+      final presentPrice = present['present_price'] as int?;
+      if (presentPrice == null ||
+          presentPrice < _filterPriceMin ||
+          presentPrice > _filterPriceMax) {
+        return false;
+      }
     }
     return true;
   }
@@ -2016,20 +2022,25 @@ class _PresentListState extends State<PresentList> {
   }
 
   Widget _buildPresentFooter(Map<String, dynamic> present) {
+    final price = present['present_price'] as int?;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
       child: Row(
         children: [
           buildStarRating(context, present['present_reaction'] ?? 0, size: 15),
           const Spacer(),
-          const Icon(Icons.currency_yen, size: 16, color: AppColors.blackLight),
-          const SizedBox(width: 2),
-          Text(
-            Utils.formatCurrency(present['present_price'] ?? 0),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.blackDark),
-          ),
-          const SizedBox(width: 2),
-          const Text('（税込）', style: TextStyle(fontSize: 10, color: AppColors.blackLight)),
+          if (price == null)
+            const Text('金額未入力', style: TextStyle(fontSize: 12, color: AppColors.blackLight))
+          else ...[
+            const Icon(Icons.currency_yen, size: 16, color: AppColors.blackLight),
+            const SizedBox(width: 2),
+            Text(
+              Utils.formatCurrency(price),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.blackDark),
+            ),
+            const SizedBox(width: 2),
+            const Text('（税込）', style: TextStyle(fontSize: 10, color: AppColors.blackLight)),
+          ],
         ],
       ),
     );
@@ -3635,9 +3646,10 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         'present_imageurl': allImageUrls.isNotEmpty ? allImageUrls[0] : null,
         'present_imageurl2': allImageUrls.length > 1 ? allImageUrls[1] : null,
         'present_imageurl3': allImageUrls.length > 2 ? allImageUrls[2] : null,
+        // 未入力時はnullのまま保存する（0円との区別を保つため、ここで
+        // ??0のように既定値を与えない）。
         'present_price': int.tryParse(
-                _controllers['present_price']!.text.replaceAll(',', '')) ??
-            0,
+            _controllers['present_price']!.text.replaceAll(',', '')),
         'present_date': _selectedDate != null
             ? DateFormat('yyyy-MM-dd').format(_selectedDate!)
             : null,

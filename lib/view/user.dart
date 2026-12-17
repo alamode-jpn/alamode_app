@@ -263,7 +263,9 @@ class _UserScreenState extends State<UserScreen> {
                                           Row(
                                             children: [
                                               Text(
-                                                '¥${Utils.formatCurrency(present['present_price'])}',
+                                                present['present_price'] == null
+                                                    ? '金額未入力'
+                                                    : '¥${Utils.formatCurrency(present['present_price'])}',
                                                 style: const TextStyle(
                                                   fontSize: 12,
                                                   color: AppColors.blackDark,

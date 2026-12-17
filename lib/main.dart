@@ -240,6 +240,10 @@ class MyApp extends StatelessWidget {
       actionTextColor: AppColors.primaryColor.withValues(alpha: 0.85),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      // デスクトップ等の広い画面でトーストが画面幅いっぱいに広がらないよう、
+      // 本体を収めているResponsiveWidthBoxと同じ760pxを上限にする。
+      // 画面が760pxより狭い（通常のスマホ幅）場合は自動的に画面幅に収まる。
+      width: 760,
     ),
     fontFamily: 'NotoSerifJP',
   );

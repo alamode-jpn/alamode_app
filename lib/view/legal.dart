@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:alamode_app/main.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 
 class TermsScreen extends StatelessWidget {
   const TermsScreen({super.key});
@@ -93,7 +94,8 @@ class TermsScreen extends StatelessWidget {
                 color: primary, fontSize: 18, fontWeight: FontWeight.w600)),
         iconTheme: IconThemeData(color: primary),
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveWidthBox(
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -216,6 +218,7 @@ class TermsScreen extends StatelessWidget {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -323,7 +326,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
                 color: primary, fontSize: 18, fontWeight: FontWeight.w600)),
         iconTheme: IconThemeData(color: primary),
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveWidthBox(
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,6 +418,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             ),
             const SizedBox(height: 40),
           ],
+        ),
         ),
       ),
     );

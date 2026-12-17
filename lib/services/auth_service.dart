@@ -172,7 +172,7 @@ class AuthService {
       'useritem_name': data['present_name'] ?? '',
       'useritem_brand': data['present_brand'] ?? '',
       'useritem_category': data['present_genre'] ?? '',
-      'useritem_price': data['present_price'] ?? 0,
+      'useritem_price': data['present_price'],
       'useritem_roomtemperature': condValue('常温'),
       'useritem_individualwrapping': condValue('個包装'),
       'useritem_online': condValue('オンライン購入'),

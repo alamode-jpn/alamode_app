@@ -1445,7 +1445,14 @@ class ItemCard extends StatelessWidget {
                           maxLines: 1,
                         );
                       }
-                      return const SizedBox.shrink();
+                      return Container(
+                        width: 50,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: AppColors.greyMedium,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      );
                     },
                   ),
                 )
@@ -3035,7 +3042,16 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               color: AppColors.blackLight,
             ),
             const SizedBox(width: 6),
-            const SizedBox.shrink(),
+            // ブランド名取得中は空欄になり、遅れて表示されると「壊れた？」と
+            // 見えてしまうため、取得完了まで簡易的なプレースホルダーを表示する。
+            Container(
+              width: 80,
+              height: 16,
+              decoration: BoxDecoration(
+                color: AppColors.greyMedium,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
           ],
         );
       },
