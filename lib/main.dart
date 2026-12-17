@@ -9,7 +9,6 @@ import 'package:alamode_app/view/home.dart';
 import 'package:alamode_app/view/favorite.dart';
 import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/view/user.dart';
-import 'package:alamode_app/view/auth.dart';
 import 'package:alamode_app/widgets/header.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -344,32 +343,12 @@ class _MainAppState extends State<MainApp> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // ATT（トラッキング許可）のダイアログと初回案内ダイアログが重なって
-      // 表示されないよう、ATTの選択が終わってから案内ダイアログを出す。
-      await requestTrackingAuthorizationIfNeeded();
-      await _checkFirstLaunchPrompt();
-    });
-  }
-
-  Future<void> _checkFirstLaunchPrompt() async {
-    if (AuthService.instance.isLoggedIn) return;
-    final prefs = await SharedPreferences.getInstance();
-    final dismissed = prefs.getBool('login_popup_dismissed') ?? false;
-    final firstDone = prefs.getBool('first_launch_done') ?? false;
-    if (!dismissed && !firstDone && mounted) {
-      await prefs.setBool('first_launch_done', true);
-      if (!mounted) return;
-      final result = await showDialog<String>(
-        context: context,
-        barrierDismissible: true,
-        builder: (_) => const LoginPromptDialog(),
-      );
-      if (result == 'login' && mounted) {
-        await Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => const LoginScreen()));
-      }
-    }
+    // 以前はここでアプリ起動直後に無条件でログイン案内ダイアログを表示して
+    // いたが、何ができるアプリかも分からないうちにログインを迫られ離脱の
+    // 原因になっていたため撤去した。ログイン案内は、ゲストが最初の記録を
+    // 保存した後（PresentList側）に表示するよう変更している。
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => requestTrackingAuthorizationIfNeeded());
   }
 
   @override

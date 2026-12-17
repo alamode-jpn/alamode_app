@@ -1194,25 +1194,26 @@ class _PresentListState extends State<PresentList> {
     await _loadTabState();
     await _loadPresentList();
     await _loadSortOrder();
-    _checkLoginPrompt();
   }
 
-  Future<void> _checkLoginPrompt() async {
+  /// アプリ起動直後に無条件でログイン案内を出すのをやめ、ゲストが最初の
+  /// 記録を保存した直後（＝アプリの価値を体験した直後）に1度だけ案内する
+  /// ようにする。「今後表示しない」や既にログイン済みの場合は出さない。
+  Future<void> _maybeShowLoginInviteAfterFirstSave() async {
     if (AuthService.instance.isLoggedIn) return;
     final prefs = await SharedPreferences.getInstance();
     final dismissed = prefs.getBool('login_popup_dismissed') ?? false;
-    if (!dismissed && mounted) {
-      final result = await showDialog<String>(
-        context: context,
-        barrierDismissible: true,
-        builder: (_) => const LoginPromptDialog(),
+    if (dismissed || !mounted) return;
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      builder: (_) => const LoginPromptDialog(),
+    );
+    if (result == 'login' && mounted) {
+      final loggedIn = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
       );
-      if (result == 'login' && mounted) {
-        final loggedIn = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-        );
-        if (loggedIn == true) await _loadPresentList();
-      }
+      if (loggedIn == true) await _loadPresentList();
     }
   }
 
@@ -2301,13 +2302,28 @@ class _PresentListState extends State<PresentList> {
                         ? ListView(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.only(top: 80),
-                                child: Text(
-                                  _hasActiveFilters()
-                                      ? '絞り込み条件に合う記録が見つかりませんでした'
-                                      : '右下の＋ボタンから登録してください',
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(fontSize: 16),
+                                padding: const EdgeInsets.only(
+                                    top: 80, left: 32, right: 32),
+                                child: Column(
+                                  children: [
+                                    if (!_hasActiveFilters()) ...[
+                                      const Text(
+                                        '贈った・もらったお菓子を記録し、次に贈る一品を探せます',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                            fontSize: 14,
+                                            color: AppColors.blackLight),
+                                      ),
+                                      const SizedBox(height: 12),
+                                    ],
+                                    Text(
+                                      _hasActiveFilters()
+                                          ? '絞り込み条件に合う記録が見つかりませんでした'
+                                          : '右下の＋ボタンから登録してください',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(fontSize: 16),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
@@ -2339,6 +2355,7 @@ class _PresentListState extends State<PresentList> {
       floatingActionButton: _selectionMode ? null : FloatingActionButton(
         foregroundColor: Colors.white,
         onPressed: () async {
+          final wasFirstEverRecord = _presentList.isEmpty;
           final result = await Navigator.push<bool>(
             context,
             MaterialPageRoute(
@@ -2354,6 +2371,9 @@ class _PresentListState extends State<PresentList> {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('保存しました')),
               );
+            }
+            if (wasFirstEverRecord) {
+              await _maybeShowLoginInviteAfterFirstSave();
             }
           }
         },
