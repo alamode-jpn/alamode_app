@@ -2303,28 +2303,13 @@ class _PresentListState extends State<PresentList> {
                         ? ListView(
                             children: [
                               Padding(
-                                padding: const EdgeInsets.only(
-                                    top: 80, left: 32, right: 32),
-                                child: Column(
-                                  children: [
-                                    if (!_hasActiveFilters()) ...[
-                                      const Text(
-                                        '贈った・もらったお菓子を記録し、次に贈る一品を探せます',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                            fontSize: 14,
-                                            color: AppColors.blackLight),
-                                      ),
-                                      const SizedBox(height: 12),
-                                    ],
-                                    Text(
-                                      _hasActiveFilters()
-                                          ? '絞り込み条件に合う記録が見つかりませんでした'
-                                          : '右下の＋ボタンから登録してください',
-                                      textAlign: TextAlign.center,
-                                      style: const TextStyle(fontSize: 16),
-                                    ),
-                                  ],
+                                padding: const EdgeInsets.only(top: 80),
+                                child: Text(
+                                  _hasActiveFilters()
+                                      ? '絞り込み条件に合う記録が見つかりませんでした'
+                                      : '右下の＋ボタンから登録してください',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 16),
                                 ),
                               ),
                             ],
