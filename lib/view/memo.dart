@@ -1485,33 +1485,45 @@ class _PresentListState extends State<PresentList> {
     if (!_showSentPresents && presentType != 'received') return false;
 
     // カテゴリーフィルタリング
-    if (_filterGenre.isNotEmpty &&
-        !(_filterGenre[present['present_genre']] ?? false)) {
+    // （チップの「×」で解除すると値がfalseになるだけでキー自体は残るため、
+    // isNotEmptyではなく「true=選択中のものが実際にあるか」で判定する。
+    // でないと一度でも選んだフィルターを解除した後、何も選ばれていないのに
+    // 絞り込みが効いたままになり一覧が空のままになってしまう）。
+    final selectedGenres =
+        _filterGenre.entries.where((e) => e.value).map((e) => e.key).toSet();
+    if (selectedGenres.isNotEmpty &&
+        !selectedGenres.contains(present['present_genre'])) {
       return false;
     }
 
     // 相手フィルタリング
-    if (_filterWho.isNotEmpty &&
-        !(_filterWho[present['present_who']] ?? false)) {
+    final selectedWho =
+        _filterWho.entries.where((e) => e.value).map((e) => e.key).toSet();
+    if (selectedWho.isNotEmpty &&
+        !selectedWho.contains(present['present_who'])) {
       return false;
     }
 
     // 反応フィルタリング
-    if (_filterReaction.isNotEmpty &&
-        !(_filterReaction[present['present_reaction'].toString()] ?? false)) {
+    final selectedReactions = _filterReaction.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toSet();
+    if (selectedReactions.isNotEmpty &&
+        !selectedReactions.contains(present['present_reaction'].toString())) {
       return false;
     }
 
 // その他条件フィルタリング（キー形式: "個包装:yes" など）
-    if (_filterOtherCondition.isNotEmpty) {
+    final selectedOtherConditions = _filterOtherCondition.entries
+        .where((e) => e.value)
+        .map((e) => e.key)
+        .toList();
+    if (selectedOtherConditions.isNotEmpty) {
       final condStates = CommonWidgets.parseConditionString(present['present_other_conditions'] as String?);
-      bool matchesOtherCondition = false;
-      _filterOtherCondition.forEach((condKey, isSelected) {
-        if (!isSelected) return;
+      final matchesOtherCondition = selectedOtherConditions.any((condKey) {
         final parts = condKey.split(':');
-        if (parts.length == 2 && condStates[parts[0]] == parts[1]) {
-          matchesOtherCondition = true;
-        }
+        return parts.length == 2 && condStates[parts[0]] == parts[1];
       });
       if (!matchesOtherCondition) return false;
     }
@@ -2280,13 +2292,15 @@ class _PresentListState extends State<PresentList> {
                     onRefresh: _loadPresentList,
                     child: _filteredList.isEmpty
                         ? ListView(
-                            children: const [
+                            children: [
                               Padding(
-                                padding: EdgeInsets.only(top: 80),
+                                padding: const EdgeInsets.only(top: 80),
                                 child: Text(
-                                  '右下の＋ボタンから登録してください',
+                                  _hasActiveFilters()
+                                      ? '絞り込み条件に合う記録が見つかりませんでした'
+                                      : '右下の＋ボタンから登録してください',
                                   textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 16),
+                                  style: const TextStyle(fontSize: 16),
                                 ),
                               ),
                             ],
