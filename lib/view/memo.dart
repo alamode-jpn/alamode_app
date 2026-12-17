@@ -257,8 +257,12 @@ class CommonWidgets {
     return Container(
       height: 44,
       decoration: BoxDecoration(
-        color: AppColors.greyLight,
-        borderRadius: BorderRadius.circular(22),
+        border: Border(
+          bottom: BorderSide(
+            color: AppColors.greyMedium.withValues(alpha: 0.5),
+            width: 1,
+          ),
+        ),
       ),
       child: Row(
         children: [
@@ -281,6 +285,8 @@ class CommonWidgets {
     );
   }
 
+  // 選択状態は塗りつぶしではなく、テーマカラーの細い下線で示す
+  // (共通トークン: タブの選択状態は下線、非選択は薄いグレー文字のみ)。
   static Widget _buildToggleOption({
     required BuildContext context,
     required String label,
@@ -288,24 +294,20 @@ class CommonWidgets {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final primary = Theme.of(context).primaryColor;
+    final unselectedColor = AppColors.blackLight.withValues(alpha: 0.6);
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.all(3),
           decoration: BoxDecoration(
-            color: isSelected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(19),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: AppColors.shadowColor,
-                      blurRadius: 4,
-                      offset: const Offset(0, 1),
-                    )
-                  ]
-                : null,
+            border: Border(
+              bottom: BorderSide(
+                color: isSelected ? primary : Colors.transparent,
+                width: 2,
+              ),
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -313,7 +315,7 @@ class CommonWidgets {
               Icon(
                 icon,
                 size: 16,
-                color: isSelected ? Theme.of(context).primaryColor : AppColors.blackLight,
+                color: isSelected ? primary : unselectedColor,
               ),
               const SizedBox(width: 6),
               Text(
@@ -321,7 +323,7 @@ class CommonWidgets {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                  color: isSelected ? Theme.of(context).primaryColor : AppColors.blackLight,
+                  color: isSelected ? primary : unselectedColor,
                 ),
               ),
             ],

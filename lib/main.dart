@@ -13,6 +13,7 @@ import 'package:alamode_app/view/user.dart';
 import 'package:alamode_app/widgets/header.dart';
 import 'package:alamode_app/widgets/responsive_width.dart';
 import 'package:alamode_app/services/auth_service.dart';
+import 'package:alamode_app/services/browser_back_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,6 +115,10 @@ void main() async {
       AuthService.instance.handleSignedIn();
     }
   });
+
+  // ブラウザの「戻る」ボタンで画面遷移も戻せるようにする(Web限定、
+  // ネイティブでは何もしない)。
+  initBrowserBackIntegration(navigatorKey);
 
   runApp(MyApp());
 }
@@ -269,6 +274,7 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'a la mode－お菓子の記録帳',
           navigatorKey: navigatorKey,
+          navigatorObservers: [BrowserBackObserver()],
           scaffoldMessengerKey: scaffoldMessengerKey,
           // 日本語ローカライズ未設定のため、戻るボタンのツールチップ等
           // Flutter標準ウィジェットの一部が英語（"Back"等）のまま表示
