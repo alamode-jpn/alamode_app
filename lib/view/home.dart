@@ -206,7 +206,10 @@ class _HomeScreenState extends State<HomeScreen>
       appBar: AppBar(
         toolbarHeight: 35.0,
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(0.0),
+          // レース装飾(35.0) + タブ行(32.0)の実際の高さに合わせる。
+          // これが実際の高さより小さいと、タブバーが下にはみ出して
+          // 一覧側のフィルター・ソート行と重なり隠してしまう。
+          preferredSize: const Size.fromHeight(67.0),
           child: _buildTabBarWithArrow(context),
         ),
       ),
