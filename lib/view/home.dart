@@ -2081,6 +2081,24 @@ class ItemDetailScreen extends StatefulWidget {
   _ItemDetailScreenState createState() => _ItemDetailScreenState();
 }
 
+/// 商品詳細画面のギャラリーに並ぶ1枚（公式画像／運営承認済みの
+/// ユーザー投稿写真）。
+class _GalleryImage {
+  final String url;
+  final bool isCommunity;
+  final String? useritemId;
+  final int? price;
+  final String? yearMonth;
+
+  const _GalleryImage({
+    required this.url,
+    this.isCommunity = false,
+    this.useritemId,
+    this.price,
+    this.yearMonth,
+  });
+}
+
 class _ItemDetailScreenState extends State<ItemDetailScreen> {
   final NumberFormat currencyFormat = NumberFormat('#,###');
   final PageController _pageController = PageController();
@@ -2178,15 +2196,23 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
   Widget _buildImageSectionAsync(Map<String, dynamic> item) {
     final ownImages = ItemImageService.ownImageUrls(item);
-    if (ownImages.isNotEmpty) return _buildImageSection(item, ownImages);
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: ItemImageService.resolveCommunityImage(item),
+    return FutureBuilder<List<CommunityPhoto>>(
+      future: ItemImageService.resolveApprovedCommunityPhotos(item),
       builder: (context, snapshot) {
-        final community = snapshot.data;
-        final imageUrls =
-            community == null ? <String>[] : List<String>.from(community['urls'] as List);
-        return _buildImageSection(item, imageUrls,
-            communityUseritemId: community?['useritem_id']?.toString());
+        final communityPhotos = snapshot.data ?? [];
+        final images = <_GalleryImage>[
+          for (final url in ownImages) _GalleryImage(url: url),
+          for (final photo in communityPhotos)
+            for (final url in photo.urls)
+              _GalleryImage(
+                url: url,
+                isCommunity: true,
+                useritemId: photo.useritemId,
+                price: photo.price,
+                yearMonth: photo.yearMonth,
+              ),
+        ];
+        return _buildImageSection(item, images);
       },
     );
   }
@@ -2241,17 +2267,32 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     }
   }
 
-  Widget _buildImageSection(Map<String, dynamic> item, List<String> imageUrls,
-      {String? communityUseritemId}) {
-    final imageCount = imageUrls.length;
+  Widget _buildImageSection(Map<String, dynamic> item, List<_GalleryImage> images) {
+    final imageCount = images.length;
 
-    if (imageUrls.isEmpty) {
+    if (images.isEmpty) {
       return CategoryPlaceholder(
         category: item['item_category'] as String?,
         height: 300,
       );
     }
+    final current = images[_currentImageIndex.clamp(0, images.length - 1)];
 
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildImageCarousel(item, images, imageCount),
+        if (current.isCommunity) _buildCommunityPhotoCaption(current),
+      ],
+    );
+  }
+
+  Widget _buildImageCarousel(
+      Map<String, dynamic> item, List<_GalleryImage> images, int imageCount) {
+    final communityUseritemId =
+        images[_currentImageIndex.clamp(0, images.length - 1)].isCommunity
+            ? images[_currentImageIndex.clamp(0, images.length - 1)].useritemId
+            : null;
     return Container(
       color: Colors.white,
       child: Stack(
@@ -2306,7 +2347,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                     itemCount: imageCount,
                     itemBuilder: (context, index) {
                       return CachedNetworkImage(
-                        imageUrl: imageUrls[index],
+                        imageUrl: images[index].url,
                         fit: BoxFit.cover,
                         placeholder: (context, url) => Container(
                           color: AppColors.greyLight,
@@ -2491,7 +2532,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(6),
                             child: CachedNetworkImage(
-                              imageUrl: imageUrls[i],
+                              imageUrl: images[i].url,
                               fit: BoxFit.cover,
                               placeholder: (context, url) => Container(
                                 color: AppColors.greyLight.withValues(alpha: 0.8),
@@ -2571,6 +2612,58 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         ],
       ),
     );
+  }
+
+  /// ユーザー投稿写真を表示している間だけ出すキャプション。
+  /// 投稿者名は出さず「ユーザーの写真」とだけ表示して公式写真と区別し、
+  /// 公開対象の金額・年月（お菓子の状態のおおよその目安）のみ添える。
+  /// 価格・常温・賞味期限などの商品情報がユーザー投稿に基づく場合がある
+  /// 旨の注釈もあわせて表示する。
+  Widget _buildCommunityPhotoCaption(_GalleryImage image) {
+    return Container(
+      width: double.infinity,
+      color: AppColors.greyLight,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.greyMedium,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text('ユーザーの写真',
+                    style: TextStyle(fontSize: 11, color: AppColors.blackDark)),
+              ),
+              const SizedBox(width: 8),
+              if (image.price != null)
+                Text('¥${Utils.formatCurrency(image.price)}（税込）',
+                    style: const TextStyle(fontSize: 12, color: AppColors.blackDark)),
+              if (image.price != null && image.yearMonth != null)
+                const Text(' ・ ', style: TextStyle(fontSize: 12, color: AppColors.blackLight)),
+              if (image.yearMonth != null)
+                Text(_formatYearMonth(image.yearMonth!),
+                    style: const TextStyle(fontSize: 12, color: AppColors.blackLight)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '価格や内容はユーザー投稿の情報をもとにしています。変更される場合がありますので、'
+            '正確な情報は店舗・公式サイトでご確認ください。',
+            style: TextStyle(fontSize: 11, color: AppColors.blackLight),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatYearMonth(String yearMonth) {
+    final parts = yearMonth.split('-');
+    if (parts.length != 2) return yearMonth;
+    return '${parts[0]}年${int.tryParse(parts[1]) ?? parts[1]}月';
   }
 
   Widget _buildContentSection(Map<String, dynamic> item) {

@@ -183,6 +183,10 @@ class AuthService {
       'useritem_image2': imageUrl2,
       'useritem_image3': imageUrl3,
       'useritem_public': data['present_public'] ?? true,
+      // ゲスト時代の記録はSearchの商品(item_id)に紐づいていないため、
+      // 移行時点では常に非公開にする（公開は、ログイン後に商品との
+      // 紐づけが確認されてから改めて選んでもらう）。
+      'useritem_public_status': 'private',
       'useritem_createdate': data['present_createdate'] ?? DateTime.now().toIso8601String(),
       'useritem_update': DateTime.now().toIso8601String(),
     }).select('useritem_id').single();

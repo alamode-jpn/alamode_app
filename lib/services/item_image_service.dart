@@ -1,9 +1,12 @@
 import 'package:alamode_app/main.dart';
 
-/// itemの表示画像を解決する。
-/// 優先順位: 1) itemに登録された画像(公式許諾済み想定) 2) 他ユーザーが
-/// 投稿しSupabase Storageに公開されているuseritemの画像(最大3枚) 3) どちらも
-/// 無ければ空(呼び出し側でデフォルト画像を表示する)。
+/// Searchの商品写真を解決するサービス。
+/// 公式画像(itemテーブル)に加えて、運営が承認したユーザー投稿写真
+/// （useritem_public_imageビュー経由。Searchの商品(item_id)に紐づき、
+/// 運営が確認して公開中(approved)のものだけ）も取得し、商品写真を
+/// 充実させる。自由入力（商品に紐づいていない）記録の写真は、
+/// useritem_public_imageビュー自体がitem_id is not nullで絞っているため
+/// ここには出てこない。
 class ItemImageService {
   static List<String> ownImageUrls(Map<String, dynamic> item) {
     final urls = <String>[];
@@ -14,45 +17,68 @@ class ItemImageService {
     return urls;
   }
 
+  /// 旧来の呼び出し元（一覧カードの小さいサムネイル等）向けに、URLの
+  /// リストだけを返す簡易版。公式画像が無い場合のみ、承認済みの
+  /// コミュニティ写真（最新のもの）で代用する。
   static Future<List<String>> resolveImageUrls(Map<String, dynamic> item) async {
-    final community = await resolveCommunityImage(item);
-    return community == null ? [] : community['urls'] as List<String>;
+    if (ownImageUrls(item).isNotEmpty) return [];
+    final photos = await resolveApprovedCommunityPhotos(item);
+    if (photos.isEmpty) return [];
+    return photos.first.urls;
   }
 
-  /// itemに公式画像が無い場合、他ユーザーが投稿した写真をコミュニティ画像として
-  /// 返す（useritem_id込み、最大3枚。通報ボタンから対象を特定するために必要）。
-  static Future<Map<String, dynamic>?> resolveCommunityImage(
+  /// 商品詳細画面向け: 運営が承認した、Searchの商品(item_id)に紐づく
+  /// ユーザー投稿写真をすべて取得する（複数ユーザー分あり得る）。
+  /// それぞれに価格・年月（お菓子の状態のおおよその目安）を添えて返す。
+  static Future<List<CommunityPhoto>> resolveApprovedCommunityPhotos(
       Map<String, dynamic> item) async {
-    if (ownImageUrls(item).isNotEmpty) return null;
-
     final itemId = item['item_id']?.toString();
-    if (itemId == null) return null;
-
+    if (itemId == null) return [];
     try {
       // useritemテーブル自体ではなく、公開してよい列だけに絞ったビュー
-      // (useritem_public_image、Storageアップロード済み＝投稿者が公開設定に
-      // している行のみ)経由で取得する。他ユーザーのメモ・価格・ブランド名
-      // などが混ざって見えることがないようにするため。
+      // (useritem_public_image、運営承認済み＝approvedの行のみ)経由で
+      // 取得する。他ユーザーの名前・感想・評価などが混ざって見える
+      // ことがないようにするため。
       final rows = await supabase
           .from('useritem_public_image')
-          .select('useritem_id, useritem_image, useritem_image2, useritem_image3')
+          .select('useritem_id, useritem_image, useritem_image2, '
+              'useritem_image3, useritem_price, useritem_year_month')
           .eq('item_id', itemId)
-          .order('useritem_update', ascending: false)
-          .limit(1);
-      if (rows.isNotEmpty) {
-        final row = rows.first;
-        final urls = [
-          row['useritem_image'],
-          row['useritem_image2'],
-          row['useritem_image3'],
-        ].whereType<String>().where((u) => u.isNotEmpty).toList();
-        if (urls.isNotEmpty) {
-          return {'useritem_id': row['useritem_id'], 'urls': urls};
-        }
-      }
+          .order('useritem_update', ascending: false);
+      return (rows as List)
+          .map((row) {
+            final urls = [
+              row['useritem_image'],
+              row['useritem_image2'],
+              row['useritem_image3'],
+            ].whereType<String>().where((u) => u.isNotEmpty).toList();
+            return CommunityPhoto(
+              useritemId: row['useritem_id'].toString(),
+              urls: urls,
+              price: (row['useritem_price'] as num?)?.toInt(),
+              yearMonth: row['useritem_year_month'] as String?,
+            );
+          })
+          .where((p) => p.urls.isNotEmpty)
+          .toList();
     } catch (_) {
       // フォールバック取得に失敗してもデフォルト画像表示に委ねる
+      return [];
     }
-    return null;
   }
+}
+
+/// 運営承認済みのユーザー投稿写真1件分（複数枚の場合あり）。
+class CommunityPhoto {
+  final String useritemId;
+  final List<String> urls;
+  final int? price;
+  final String? yearMonth;
+
+  const CommunityPhoto({
+    required this.useritemId,
+    required this.urls,
+    this.price,
+    this.yearMonth,
+  });
 }

@@ -647,8 +647,7 @@ class PresentManagementService {
       final bytes = await pickedFile.readAsBytes();
       final image = img.decodeImage(bytes);
       if (image == null) throw Exception('画像のデコードに失敗しました');
-      final imageData =
-          bytes.length > Constants.maxImageSize ? _compressImage(image) : bytes;
+      final imageData = _processImage(bytes, image);
       if (kIsWeb) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString('image_$fileName', base64Encode(imageData));
@@ -673,6 +672,16 @@ class PresentManagementService {
     return Uint8List.fromList(img.encodeJpg(resizedImage, quality: 85));
   }
 
+  /// サイズ超過時は圧縮し、そうでなくても撮影位置情報(EXIF)を保存時に
+  /// 確実に除去するため、常にデコード→再エンコードを通す
+  /// （image.decodeImage/encodeJpgのサイクルはEXIFを引き継がない）。
+  Uint8List _processImage(Uint8List originalBytes, img.Image image) {
+    if (originalBytes.length > Constants.maxImageSize) {
+      return _compressImage(image);
+    }
+    return Uint8List.fromList(img.encodeJpg(image, quality: 90));
+  }
+
   /// ログイン中ユーザーが選んだ画像をSupabase Storageへアップロードし、
   /// 公開URLを返す（他ユーザーにも表示するため、端末ローカル保存ではなく
   /// 実URLとして永続化する）。
@@ -683,8 +692,7 @@ class PresentManagementService {
       final bytes = await pickedFile.readAsBytes();
       final image = img.decodeImage(bytes);
       if (image == null) throw Exception('画像のデコードに失敗しました');
-      final imageData =
-          bytes.length > Constants.maxImageSize ? _compressImage(image) : bytes;
+      final imageData = _processImage(bytes, image);
       return await _uploadBytesToStorage(imageData, uid);
     } catch (e) {
       presentLogger.warning('画像のアップロードに失敗しました: $e');
@@ -936,7 +944,7 @@ class PresentManagementService {
     try {
       final data = await supabase
           .from('event')
-          .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, item_id, useritem_approved), who(who_id, who_name)')
+          .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, useritem_public_status, item_id, useritem_approved), who(who_id, who_name)')
           .eq('user_id', uid)
           .order('event_createdate', ascending: false);
       results = (data as List).map((e) => _supabaseToPresent(e as Map<String, dynamic>)).toList();
@@ -1006,6 +1014,7 @@ class PresentManagementService {
       'present_imageurl2': useritem['useritem_image2'],
       'present_imageurl3': useritem['useritem_image3'],
       'present_public': useritem['useritem_public'] ?? true,
+      'present_public_status': useritem['useritem_public_status'] ?? 'private',
       'present_createdate': event['event_createdate'] ?? DateTime.now().toIso8601String(),
       '_event_id': event['event_id'],
       '_useritem_id': useritem['useritem_id'],
@@ -1039,6 +1048,7 @@ class PresentManagementService {
       'useritem_image2': data['present_imageurl2'],
       'useritem_image3': data['present_imageurl3'],
       'useritem_public': data['present_public'] ?? true,
+      'useritem_public_status': data['present_public_status'] ?? 'private',
       'useritem_createdate': DateTime.now().toIso8601String(),
       'useritem_update': DateTime.now().toIso8601String(),
     }).select('useritem_id').single();
@@ -1081,6 +1091,7 @@ class PresentManagementService {
       'useritem_image2': data['present_imageurl2'],
       'useritem_image3': data['present_imageurl3'],
       'useritem_public': data['present_public'] ?? true,
+      'useritem_public_status': data['present_public_status'] ?? 'private',
       'useritem_update': DateTime.now().toIso8601String(),
     }).eq('useritem_id', useritemId).eq('user_id', uid);
     await supabase.from('event').update({
@@ -1132,7 +1143,7 @@ class PresentManagementService {
     final uid = AuthService.instance.userId!;
     final data = await supabase
         .from('event')
-        .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, item_id, useritem_approved), who(who_id, who_name)')
+        .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, useritem_public_status, item_id, useritem_approved), who(who_id, who_name)')
         .eq('user_id', uid)
         .eq('who_id', whoId)
         .order('event_date', ascending: false);
@@ -2906,7 +2917,13 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   final _brandFocusNode = FocusNode();
   Map<String, dynamic>? _linkedItem;
   bool _showApprovalPrompt = false;
-  bool _isPublic = true;
+  // 初期値は非公開（運営の承認制のもと、ユーザーが明示的にオンにした
+  // 場合のみ公開対象になる）。
+  bool _isPublic = false;
+  // Searchへの実際の掲載状態。private=非公開 / pending=審査中 /
+  // approved=公開中。公開対象になり得るのは運営が承認した場合のみで、
+  // ユーザーが_isPublicをオンにしただけではpendingにしかならない。
+  String _publicStatus = 'private';
   bool _isSaving = false;
   late String _initialSnapshot;
   List<String> _recentBrands = [];
@@ -3146,7 +3163,8 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         ? DateTime.parse(widget.initialPresent!['present_date'])
         : DateTime.now();
     _presentReaction = widget.initialPresent?['present_reaction'] ?? 0;
-    _isPublic = widget.initialPresent?['present_public'] ?? true;
+    _publicStatus = widget.initialPresent?['present_public_status'] ?? 'private';
+    _isPublic = _publicStatus != 'private';
 
     // 画像URLの初期化（複数対応）
     if (widget.initialPresent?['present_imageurl'] != null) {
@@ -3262,50 +3280,108 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     });
   }
 
+  /// Searchの商品(item_id)に紐づき、かつその紐づけをユーザー自身が確認
+  /// 済み(useritem_approved=true)の記録だけが、写真の公開対象になり得る。
+  bool get _isEligibleForPublicPhoto =>
+      widget.initialPresent?['_item_id'] != null &&
+      widget.initialPresent?['_useritem_approved'] == true;
+
   Widget _buildPublicToggle() {
     final bubbleColor = AppColors.greyLight.withValues(alpha: 0.5);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: bubbleColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _isPublic
-                      ? 'ONのため、この投稿の写真は全てのユーザーにおすすめとして表示されます\n'
-                          '（お名前・金額・メモなど写真以外の内容は公開されません）'
-                      : 'OFFのため、写真を含め自分だけに表示されます（非公開）',
-                  style: const TextStyle(fontSize: 13, color: AppColors.blackDark),
-                ),
-              ),
-              // 吹き出しの先端（右のスイッチを指すように）
-              Positioned(
-                right: -5,
-                top: 0,
-                bottom: 0,
-                child: Center(
-                  child: Transform.rotate(
-                    angle: 0.785398,
-                    child: Container(width: 10, height: 10, color: bubbleColor),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: bubbleColor,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'この写真をSearchの商品写真として公開する',
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.blackDark),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'オンにすると、運営の確認後にSearchの商品ページに「ユーザーの写真」'
+                          'として、金額と年月と一緒に表示されます。\n'
+                          '相手の名前・感想は公開されません。人物や個人情報が写っていない'
+                          '写真を選んでください。',
+                          style: TextStyle(fontSize: 12, color: AppColors.blackDark),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  // 吹き出しの先端（右のスイッチを指すように）
+                  Positioned(
+                    right: -5,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: Transform.rotate(
+                        angle: 0.785398,
+                        child: Container(width: 10, height: 10, color: bubbleColor),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            Switch(
+              value: _isPublic,
+              onChanged: (value) => setState(() {
+                _isPublic = value;
+                _publicStatus = value
+                    ? (_publicStatus == 'approved' ? 'approved' : 'pending')
+                    : 'private';
+              }),
+            ),
+          ],
         ),
-        const SizedBox(width: 10),
-        Switch(
-          value: _isPublic,
-          onChanged: (value) => setState(() => _isPublic = value),
-        ),
+        const SizedBox(height: 6),
+        _buildPublicStatusBadge(),
       ],
+    );
+  }
+
+  Widget _buildPublicStatusBadge() {
+    final String label;
+    final Color color;
+    switch (_isPublic ? _publicStatus : 'private') {
+      case 'approved':
+        label = '公開中';
+        color = Theme.of(context).primaryColor;
+        break;
+      case 'pending':
+        label = '審査中';
+        color = AppColors.blackLight;
+        break;
+      default:
+        label = '非公開';
+        color = AppColors.blackLight;
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(label, style: TextStyle(fontSize: 11, color: color)),
     );
   }
 
@@ -3649,6 +3725,39 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     }
   }
 
+  /// Searchへの公開状態（private/pending/approved）を保存内容から決める。
+  /// 運営の承認後に写真・金額・年月（公開対象の情報）を変更した場合は
+  /// 再審査(pending)に戻す。公開をオフにした場合は常にprivateに戻す。
+  String _computeNextPublicStatus({
+    required List<String> newImageUrls,
+    required int? newPrice,
+    required String? newDateStr,
+  }) {
+    if (!_isPublic) return 'private';
+
+    final wasApproved =
+        widget.initialPresent?['present_public_status'] == 'approved';
+    if (!wasApproved) return 'pending';
+
+    final oldImages = [
+      widget.initialPresent?['present_imageurl'],
+      widget.initialPresent?['present_imageurl2'],
+      widget.initialPresent?['present_imageurl3'],
+    ].whereType<String>().toSet();
+    final imagesChanged = oldImages.length != newImageUrls.length ||
+        !oldImages.containsAll(newImageUrls);
+
+    final priceChanged = widget.initialPresent?['present_price'] != newPrice;
+
+    final oldYearMonth = widget.initialPresent?['present_date'] != null
+        ? (widget.initialPresent!['present_date'] as String).substring(0, 7)
+        : null;
+    final newYearMonth = newDateStr?.substring(0, 7);
+    final dateChanged = oldYearMonth != newYearMonth;
+
+    return (imagesChanged || priceChanged || dateChanged) ? 'pending' : 'approved';
+  }
+
   Future<void> _savePresent() async {
     if (!_formKey.currentState!.validate()) {
       _scrollToFirstErrorAndSummarize();
@@ -3673,6 +3782,17 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       // 既存画像と新規画像を結合
       List<String> allImageUrls = [..._existingImageUrls, ...newImageUrls];
 
+      final newPrice = int.tryParse(
+          _controllers['present_price']!.text.replaceAll(',', ''));
+      final newDateStr = _selectedDate != null
+          ? DateFormat('yyyy-MM-dd').format(_selectedDate!)
+          : null;
+      final publicStatus = _computeNextPublicStatus(
+        newImageUrls: allImageUrls,
+        newPrice: newPrice,
+        newDateStr: newDateStr,
+      );
+
       final presentData = {
         'present_id': widget.initialPresent?['present_id'] ??
             DateTime.now().millisecondsSinceEpoch.toString(),
@@ -3689,17 +3809,15 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         'present_imageurl3': allImageUrls.length > 2 ? allImageUrls[2] : null,
         // 未入力時はnullのまま保存する（0円との区別を保つため、ここで
         // ??0のように既定値を与えない）。
-        'present_price': int.tryParse(
-            _controllers['present_price']!.text.replaceAll(',', '')),
-        'present_date': _selectedDate != null
-            ? DateFormat('yyyy-MM-dd').format(_selectedDate!)
-            : null,
+        'present_price': newPrice,
+        'present_date': newDateStr,
         'present_who': _whoFieldController.text,
         'present_reaction': _presentReaction,
         'present_genre': _selectedGenres.join(', '),
         'present_other_conditions': CommonWidgets.serializeConditionStates(_conditionStates),
         'present_memo': _controllers['present_memo']!.text,
         'present_public': _isPublic,
+        'present_public_status': publicStatus,
       };
 
       bool wasQueuedOffline;
@@ -4021,7 +4139,14 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 _buildImageWidget(),
                 if (AuthService.instance.isLoggedIn) ...[
                   const SizedBox(height: 12),
-                  _buildPublicToggle(),
+                  if (_isEligibleForPublicPhoto)
+                    _buildPublicToggle()
+                  else if (_pickedFiles.isNotEmpty || _existingImageUrls.isNotEmpty)
+                    const Text(
+                      '※ この記録はSearchの商品に紐づいていないため、'
+                      '写真をSearchに公開することはできません。',
+                      style: TextStyle(fontSize: 12, color: AppColors.blackLight),
+                    ),
                 ] else if (_pickedFiles.isNotEmpty ||
                     _existingImageUrls.isNotEmpty) ...[
                   const SizedBox(height: 8),

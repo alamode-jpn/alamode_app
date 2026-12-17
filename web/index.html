@@ -94,9 +94,34 @@
 </head>
 <body>
   <div id="splash">
-    <img src="assets/assets/images/logo/blue.webp" alt="" />
-    <div class="spinner"></div>
+    <img id="splash-logo" src="assets/assets/images/logo/blue.webp" alt="" />
+    <div id="splash-spinner" class="spinner"></div>
   </div>
+  <script>
+    // Flutter起動前のスプラッシュは純粋なHTML/CSSのため、main.dartのThemeDataが
+    // 決める色を参照できない。ユーザーが選んだテーマ（SharedPreferences経由で
+    // localStorageの'flutter.theme_key'に保存される）をここでも読み、lib/main.dart
+    // のappThemesと同じ色・ロゴに合わせることで、読み込み中だけ常にデフォルトの
+    // 青（#1C6ECD）に見えてしまう不一致を防ぐ。
+    (function () {
+      try {
+        var themeColors = {
+          blue: '#1C6ECD',
+          pink: '#E8629A',
+          gold: '#cfb346',
+          green: '#c9d406'
+        };
+        var key = localStorage.getItem('flutter.theme_key') || 'blue';
+        var color = themeColors[key] || themeColors.blue;
+        var spinner = document.getElementById('splash-spinner');
+        if (spinner) spinner.style.borderTopColor = color;
+        var logo = document.getElementById('splash-logo');
+        if (logo && themeColors[key]) {
+          logo.src = 'assets/assets/images/logo/' + key + '.webp';
+        }
+      } catch (e) {}
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
   <script>
     window.addEventListener('flutter-first-frame', function () {
