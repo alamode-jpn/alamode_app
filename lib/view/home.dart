@@ -607,7 +607,16 @@ class _ItemListState extends State<ItemList>
                         return const Center(child: Text('エラーが発生しました'));
                       }
                       if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                        return const Center(child: Text('coming soon'));
+                        return const Center(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: 80),
+                            child: Text(
+                              '該当する商品が見つかりませんでした',
+                              style: TextStyle(
+                                  fontSize: 15, color: AppColors.blackLight),
+                            ),
+                          ),
+                        );
                       }
 
                       _cachedDocs = snapshot.data!;
