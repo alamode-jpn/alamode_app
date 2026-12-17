@@ -2902,6 +2902,8 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   int? _whoIconIndex;
   final _whoFieldController = TextEditingController();
   final _whoFocusNode = FocusNode();
+  final _nameFocusNode = FocusNode();
+  final _brandFocusNode = FocusNode();
   Map<String, dynamic>? _linkedItem;
   bool _showApprovalPrompt = false;
   bool _isPublic = true;
@@ -3215,6 +3217,8 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     }
     _whoFieldController.dispose();
     _whoFocusNode.dispose();
+    _nameFocusNode.dispose();
+    _brandFocusNode.dispose();
     super.dispose();
   }
 
@@ -3485,6 +3489,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 maxLength: Constants.brandMaxLength,
                 maxLengthEnforcement: MaxLengthEnforcement.enforced,
                 buildCounter: CommonWidgets.buildLengthCounter,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (value) {
                   if (value == null || value.isEmpty) return '必須項目です';
                   if (value.characters.length > Constants.brandMaxLength) {
@@ -3611,8 +3616,44 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     );
   }
 
+  /// 必須項目が未入力のまま保存しようとした際、最初のエラー項目までスクロール
+  /// してフォーカスを移し、「未入力が○件あります」とまとめて知らせる。
+  /// 各TextFormFieldのautovalidateMode: onUserInteractionにより、正しく
+  /// 入力し直せばエラー表示はその場で即座に消える。
+  void _scrollToFirstErrorAndSummarize() {
+    final requiredFields = <FocusNode, bool>{
+      _nameFocusNode: _controllers['present_name']!.text.isEmpty,
+      _brandFocusNode: _controllers['present_brand']!.text.isEmpty,
+      _whoFocusNode: _whoFieldController.text.isEmpty,
+    };
+    final invalidCount = requiredFields.values.where((isEmpty) => isEmpty).length;
+    if (invalidCount == 0) return;
+    final firstInvalid =
+        requiredFields.entries.firstWhere((e) => e.value).key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final errorContext = firstInvalid.context;
+      if (errorContext != null) {
+        Scrollable.ensureVisible(
+          errorContext,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          alignment: 0.2,
+        );
+      }
+      firstInvalid.requestFocus();
+    });
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('未入力の項目が$invalidCount件あります')),
+      );
+    }
+  }
+
   Future<void> _savePresent() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_formKey.currentState!.validate()) {
+      _scrollToFirstErrorAndSummarize();
+      return;
+    }
     if (_isSaving) return;
     setState(() => _isSaving = true);
 
@@ -3716,45 +3757,67 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   }
 
   void _showDatePicker(BuildContext context) {
+    // 「貰った」は未来の出来事ではあり得ないため今日までに制限する。
+    // 「贈った」は先の予定も記録したい場合があるため1年先まで許容する。
+    final lastDate = _presentType == 'received'
+        ? DateTime.now()
+        : DateTime.now().add(const Duration(days: 365));
+    final calendarKey = GlobalKey<_StyledMonthCalendarState>();
+    DateTime? stagedDate = _selectedDate;
+
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.dialogBackground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        contentPadding: const EdgeInsets.fromLTRB(0, 20, 0, 0),
-        content: SizedBox(
-          height: 340,
-          width: 300,
-          child: _StyledMonthCalendar(
-            selectedDate: _selectedDate,
-            firstDate: DateTime(2000),
-            lastDate: DateTime.now().add(const Duration(days: 365)),
-            onDateChanged: (date) {
-              setState(() => _selectedDate = date);
-              Navigator.pop(context);
-            },
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.dialogBackground,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          contentPadding: const EdgeInsets.fromLTRB(0, 20, 0, 0),
+          content: SizedBox(
+            height: 340,
+            width: 300,
+            child: _StyledMonthCalendar(
+              key: calendarKey,
+              selectedDate: stagedDate,
+              firstDate: DateTime(2000),
+              lastDate: lastDate,
+              onDateChanged: (date) => setDialogState(() => stagedDate = date),
+            ),
           ),
-        ),
-        actions: [
-          if (_selectedDate != null)
+          actionsAlignment: MainAxisAlignment.spaceBetween,
+          actions: [
             TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.errorColor,
-              ),
-              child: const Text('クリア'),
-              onPressed: () {
-                setState(() => _selectedDate = null);
-                Navigator.pop(context);
-              },
+              child: const Text('今日へ戻る'),
+              onPressed: () => calendarKey.currentState?.goToToday(),
             ),
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.blackLight,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (stagedDate != null)
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.errorColor,
+                    ),
+                    child: const Text('クリア'),
+                    onPressed: () => setDialogState(() => stagedDate = null),
+                  ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.blackLight,
+                  ),
+                  child: const Text('キャンセル'),
+                  onPressed: () => Navigator.pop(context),
+                ),
+                TextButton(
+                  child: const Text('決定'),
+                  onPressed: () {
+                    setState(() => _selectedDate = stagedDate);
+                    Navigator.pop(context);
+                  },
+                ),
+              ],
             ),
-            child: const Text('キャンセル'),
-            onPressed: () => Navigator.pop(context),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -3860,6 +3923,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
             _buildFormTypeToggle(),
             TextFormField(
               controller: _controllers['present_name']!,
+              focusNode: _nameFocusNode,
               decoration: CommonWidgets.buildInputDecoration(
                 nameLabel,
                 suffixIcon: IconButton(
@@ -3871,6 +3935,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               maxLength: Constants.nameMaxLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               buildCounter: CommonWidgets.buildLengthCounter,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               validator: (value) {
                 if (value!.isEmpty) return '必須項目です';
                 if (value.characters.length > Constants.nameMaxLength) {
@@ -3882,6 +3947,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
             const SizedBox(height: 24),
             TextFormField(
               controller: _controllers['present_brand']!,
+              focusNode: _brandFocusNode,
               decoration: CommonWidgets.buildInputDecoration(
                 'ブランド・会社名 *',
                 suffixIcon: IconButton(
@@ -3893,6 +3959,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               maxLength: Constants.brandMaxLength,
               maxLengthEnforcement: MaxLengthEnforcement.enforced,
               buildCounter: CommonWidgets.buildLengthCounter,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
               onChanged: (_) => setState(() {}),
               validator: (value) {
                 if (value!.isEmpty) return '必須項目です';
@@ -4198,6 +4265,7 @@ class _StyledMonthCalendar extends StatefulWidget {
   final ValueChanged<DateTime> onDateChanged;
 
   const _StyledMonthCalendar({
+    super.key,
     required this.selectedDate,
     required this.firstDate,
     required this.lastDate,
@@ -4297,6 +4365,15 @@ class _StyledMonthCalendarState extends State<_StyledMonthCalendar> {
   void _changeMonth(int delta) {
     setState(() {
       _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
+    });
+  }
+
+  /// 「今日へ戻る」: 選択状態は変えず、表示している月だけ今月に戻す。
+  void goToToday() {
+    final now = DateTime.now();
+    setState(() {
+      _showYearPicker = false;
+      _visibleMonth = DateTime(now.year, now.month);
     });
   }
 
