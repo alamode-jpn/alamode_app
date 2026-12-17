@@ -256,7 +256,7 @@ class MyApp extends StatelessWidget {
       builder: (context, themeIndex, _) {
         final primaryColor = appThemes[themeIndex]['color'] as Color;
         return MaterialApp(
-          title: 'ア・ラ・モード a la mode',
+          title: 'a la mode－お菓子の記録帳',
           navigatorKey: navigatorKey,
           scaffoldMessengerKey: scaffoldMessengerKey,
           // 日本語ローカライズ未設定のため、戻るボタンのツールチップ等

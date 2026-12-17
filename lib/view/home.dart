@@ -197,21 +197,21 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     if (_isLoadingGenres) {
       return Scaffold(
-        appBar: AppBar(toolbarHeight: 35.0),
+        appBar: AppBar(toolbarHeight: 67.0),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 35.0,
-        bottom: PreferredSize(
-          // レース装飾(35.0) + タブ行(32.0)の実際の高さに合わせる。
-          // これが実際の高さより小さいと、タブバーが下にはみ出して
-          // 一覧側のフィルター・ソート行と重なり隠してしまう。
-          preferredSize: const Size.fromHeight(67.0),
-          child: _buildTabBarWithArrow(context),
-        ),
+        // 以前はtoolbarHeight(35.0、中身は空)とbottom(67.0、レース+タブ行)を
+        // 分けていたため、他タブには無い空白の帯がレース上部にできていた
+        // （Memo等はタイトル文字をtoolbarHeight自体に重ねているため空白が
+        // できない）。ここではtoolbarHeight自体をレース+タブ行の高さに
+        // 合わせ、flexibleSpaceとして中身を敷くことで、他タブと同じく
+        // 隙間なく詰める。
+        toolbarHeight: 67.0,
+        flexibleSpace: _buildTabBarWithArrow(context),
       ),
       body: Column(
         children: [
