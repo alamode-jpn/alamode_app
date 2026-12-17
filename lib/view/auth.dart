@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alamode_app/main.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/view/legal.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -247,9 +248,11 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [_buildLoginTab(), _buildSignupTab()],
+      body: ResponsiveWidthBox(
+        child: TabBarView(
+          controller: _tabController,
+          children: [_buildLoginTab(), _buildSignupTab()],
+        ),
       ),
     );
   }
@@ -379,7 +382,9 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
 
   Widget _buildNote() {
     return const Text(
-      'ログインすると、アプリやお使いのスマートフォンの不具合の際もデータが維持できます。機種変更時のデータ引き継ぎも可能です。',
+      'ゲストのまま使うと、記録はこの端末・このブラウザにのみ保存されます。'
+      'ログインすると、他の端末やブラウザからも同じ記録を見られるようになり、'
+      'ブラウザのデータを消しても記録が失われなくなります。',
       style: TextStyle(fontSize: 12, color: AppColors.blackLight, height: 1.6),
       textAlign: TextAlign.center,
     );
@@ -498,7 +503,8 @@ class _LoginPromptDialogState extends State<LoginPromptDialog> {
                   ),
                   const SizedBox(height: 14),
                   const Text(
-                    'ログインすると、アプリやお使いのスマートフォンの不具合の際もデータが維持できます。',
+                    'ゲストのデータはこの端末・このブラウザにのみ保存されます。'
+                    'ログインすると、他の端末やブラウザからも見られるようになります。',
                     style: TextStyle(fontSize: 11, color: AppColors.blackLight, height: 1.5),
                     textAlign: TextAlign.center,
                   ),

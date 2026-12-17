@@ -19,6 +19,7 @@ import 'package:alamode_app/widgets/person_icon.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/view/auth.dart';
 import 'package:alamode_app/view/person_management.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 
 final presentLogger = Logger('PresentManagement');
 
@@ -3262,28 +3263,49 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   }
 
   Widget _buildPublicToggle() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.greyLight.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              _isPublic
-                  ? 'この投稿の写真は他のユーザーにもおすすめとして表示されます\n（お名前・金額・メモなど写真以外の内容は公開されません）'
-                  : '写真を含め、自分だけに表示されます（非公開）',
-              style: const TextStyle(fontSize: 13, color: AppColors.blackDark),
-            ),
+    final bubbleColor = AppColors.greyLight.withValues(alpha: 0.5);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: bubbleColor,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _isPublic
+                      ? 'ONのため、この投稿の写真は全てのユーザーにおすすめとして表示されます\n'
+                          '（お名前・金額・メモなど写真以外の内容は公開されません）'
+                      : 'OFFのため、写真を含め自分だけに表示されます（非公開）',
+                  style: const TextStyle(fontSize: 13, color: AppColors.blackDark),
+                ),
+              ),
+              // 吹き出しの先端（右のスイッチを指すように）
+              Positioned(
+                right: -5,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: Transform.rotate(
+                    angle: 0.785398,
+                    child: Container(width: 10, height: 10, color: bubbleColor),
+                  ),
+                ),
+              ),
+            ],
           ),
-          Switch(
-            value: _isPublic,
-            onChanged: (value) => setState(() => _isPublic = value),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 10),
+        Switch(
+          value: _isPublic,
+          onChanged: (value) => setState(() => _isPublic = value),
+        ),
+      ],
     );
   }
 
@@ -3804,7 +3826,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               ),
           ],
         ),
-        body: _buildForm(),
+        body: ResponsiveWidthBox(child: _buildForm()),
       ),
     );
   }

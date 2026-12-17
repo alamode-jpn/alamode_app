@@ -12,6 +12,7 @@ import 'package:alamode_app/services/favorite_service.dart';
 import 'package:alamode_app/services/item_image_service.dart';
 import 'package:alamode_app/services/person_service.dart';
 import 'package:alamode_app/view/person_detail.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 final homeLogger = Logger('Home');
@@ -2148,13 +2149,15 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            body: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildImageSectionAsync(item),
-                  _buildContentSection(item),
-                ],
+            body: ResponsiveWidthBox(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildImageSectionAsync(item),
+                    _buildContentSection(item),
+                  ],
+                ),
               ),
             ),
           );

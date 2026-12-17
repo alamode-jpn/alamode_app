@@ -10,6 +10,7 @@ import 'package:alamode_app/view/favorite.dart';
 import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/view/user.dart';
 import 'package:alamode_app/widgets/header.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -355,7 +356,7 @@ class _MainAppState extends State<MainApp> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const Header(),
-      body: _getSelectedScreen(_selectedIndex),
+      body: ResponsiveWidthBox(child: _getSelectedScreen(_selectedIndex)),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
