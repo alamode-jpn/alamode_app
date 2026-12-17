@@ -24,6 +24,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # Supabase
   supabase_flutter: ^2.5.0
@@ -38,7 +40,7 @@ dependencies:
   path_provider: ^2.0.15
 
   # ユーティリティ
-  intl: ^0.18.1
+  intl: ^0.20.2
   http: ^0.13.5
   url_launcher: ^6.2.2
   logging: ^1.2.0

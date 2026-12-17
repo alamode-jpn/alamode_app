@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/foundation.dart'
     show FlutterErrorDetails, PlatformDispatcher;
 import 'package:logging/logging.dart';
@@ -258,6 +259,16 @@ class MyApp extends StatelessWidget {
           title: 'ア・ラ・モード a la mode',
           navigatorKey: navigatorKey,
           scaffoldMessengerKey: scaffoldMessengerKey,
+          // 日本語ローカライズ未設定のため、戻るボタンのツールチップ等
+          // Flutter標準ウィジェットの一部が英語（"Back"等）のまま表示
+          // されていた不具合を修正。
+          locale: const Locale('ja'),
+          supportedLocales: const [Locale('ja')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
           builder: (context, child) => Overlay(
             initialEntries: [
               OverlayEntry(

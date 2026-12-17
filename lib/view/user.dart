@@ -106,6 +106,7 @@ class _UserScreenState extends State<UserScreen> {
                   child: Row(
                     children: [
                       GestureDetector(
+                        behavior: HitTestBehavior.opaque,
                         onTap: () async {
                           final currentIndex =
                               await PersonIconService.getIconIndex(person);
@@ -124,10 +125,15 @@ class _UserScreenState extends State<UserScreen> {
                             setState(() {});
                           }
                         },
-                        child: PersonAvatar(
-                            personName: person,
-                            radius: 22,
-                            showEditBadge: true),
+                        // 「編集」バッジはアバター本体の外側にはみ出して描画
+                        // されるため、Paddingでタップ領域自体もその分広げる。
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8, right: 12),
+                          child: PersonAvatar(
+                              personName: person,
+                              radius: 22,
+                              showEditBadge: true),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
