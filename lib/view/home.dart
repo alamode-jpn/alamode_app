@@ -326,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen>
           border: Border(
             bottom: BorderSide(
               color: isSelected ? Theme.of(context).primaryColor : Colors.transparent,
-              width: 3.0,
+              width: 2.0,
             ),
           ),
         ),
@@ -340,9 +340,10 @@ class _HomeScreenState extends State<HomeScreen>
             style: TextStyle(
               fontSize: isAllTab ? 16.0 : 14.0, // 'all'のみ大きく
               fontWeight: FontWeight.normal,
+              // 共通トークン: 非選択のタブは薄いグレー文字のみ。
               color: isSelected
                   ? Theme.of(context).primaryColor
-                  : Theme.of(context).textTheme.bodyMedium?.color,
+                  : AppColors.blackLight.withValues(alpha: 0.6),
             ),
           ),
         ),
@@ -1516,6 +1517,7 @@ class ItemCard extends StatelessWidget {
       imageBuilder: (context, url) => CachedNetworkImage(
         imageUrl: url,
         fit: BoxFit.cover,
+        fadeInDuration: const Duration(milliseconds: 250),
         placeholder: (context, url) => const Center(
           child: CircularProgressIndicator(strokeWidth: 2),
         ),
@@ -2337,6 +2339,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                       return CachedNetworkImage(
                         imageUrl: images[index].url,
                         fit: BoxFit.cover,
+                        fadeInDuration: const Duration(milliseconds: 250),
                         placeholder: (context, url) => Container(
                           color: AppColors.greyLight,
                           child: Center(
@@ -2522,6 +2525,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                             child: CachedNetworkImage(
                               imageUrl: images[i].url,
                               fit: BoxFit.cover,
+                              fadeInDuration: const Duration(milliseconds: 250),
                               placeholder: (context, url) => Container(
                                 color: AppColors.greyLight.withValues(alpha: 0.8),
                                 child: Center(
@@ -2656,7 +2660,6 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 
   Widget _buildContentSection(Map<String, dynamic> item) {
     return Container(
-      margin: const EdgeInsets.only(top: 8),
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -2665,7 +2668,8 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        // 画像の下に24pxの余白を空けてから商品名(共通トークン)。
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -3286,6 +3290,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       imageUrl: imageUrl,
       fit: BoxFit.cover,
       width: double.infinity,
+      fadeInDuration: const Duration(milliseconds: 250),
       placeholder: (context, url) => Container(
         color: AppColors.greyLight,
         child: Center(

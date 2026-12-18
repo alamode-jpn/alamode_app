@@ -174,6 +174,25 @@ Future<void> _showPhotoPublishNoticeDialogIfNeeded(String uid) async {
   );
 }
 
+/// 画面遷移はスライド等を使わず、200〜300ms(Routeの既定値)のフェードのみに
+/// する(共通トークン)。OS/ブラウザのprefers-reduced-motion相当の設定
+/// (MediaQuery.disableAnimations)が有効な場合はフェードもせず即座に切り替える。
+class FadeOnlyPageTransitionsBuilder extends PageTransitionsBuilder {
+  const FadeOnlyPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.of(context).disableAnimations) return child;
+    return FadeTransition(opacity: animation, child: child);
+  }
+}
+
 class MyApp extends StatelessWidget {
   MyApp({super.key});
 
@@ -245,6 +264,16 @@ class MyApp extends StatelessWidget {
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       constraints: BoxConstraints(maxWidth: 760),
+    ),
+    // 共通トークン: 画面遷移は200〜300msのフェードのみ(スライド等は使わない)。
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeOnlyPageTransitionsBuilder(),
+        TargetPlatform.iOS: FadeOnlyPageTransitionsBuilder(),
+        TargetPlatform.macOS: FadeOnlyPageTransitionsBuilder(),
+        TargetPlatform.windows: FadeOnlyPageTransitionsBuilder(),
+        TargetPlatform.linux: FadeOnlyPageTransitionsBuilder(),
+      },
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

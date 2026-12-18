@@ -536,6 +536,7 @@ class CommonWidgets {
         child: CachedNetworkImage(
           imageUrl: imageUrl,
           fit: fit,
+          fadeInDuration: const Duration(milliseconds: 250),
           errorWidget: (context, url, error) => Container(
             color: AppColors.greyLight,
             child: const Icon(Icons.image, color: AppColors.greyLight),
