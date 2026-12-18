@@ -242,11 +242,21 @@ class _HistoryObserver extends NavigatorObserver {
   @override
   void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
     delegate._onPush();
+    _clearSnackBars();
   }
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
     delegate._onPop(route);
+    _clearSnackBars();
+  }
+
+  // scaffoldMessengerKeyはMaterialApp直下の単一インスタンスで、画面(Route)を
+  // またいで共有されるため、何もしないと削除直後の「元に戻す」等のトーストが
+  // 別の画面に遷移した後もそのまま残って見えてしまう。画面遷移のたびに
+  // 即時消去する(保留中の削除自体はタイマーで継続するため支障はない)。
+  void _clearSnackBars() {
+    scaffoldMessengerKey.currentState?.clearSnackBars();
   }
 }
 
@@ -512,7 +522,13 @@ class AppSnackBar {
     required Color color,
     Duration? duration,
   }) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    // 前のトーストが表示中/表示待ちのまま残っていると、既定では新しいトーストが
+    // その後ろに列を作ってしまい(前のものが消えるまで表示されない)、連続操作時に
+    // トーストがいつまでも消えないように見えてしまう。新しいトーストを出す前に
+    // 必ず前のものを即時消去する。
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(
         content: Text(
           message,
@@ -649,19 +665,15 @@ class _MainAppState extends State<MainApp> {
         ],
       ),
       bottomNavigationBar: Container(
+        // デスクトップ幅では、バー自体は画面全幅のまま(白背景)にし、上辺に
+        // 細い罫線を1本だけ引く(影を付けると、固定幅760pxのカード+グレー
+        // 側帯というレイアウトに対してバーだけ存在感が強くなり過ぎるため)。
         decoration: BoxDecoration(
           color: Colors.white,
           border: Border(
             top: BorderSide(
                 color: AppColors.greyMedium.withValues(alpha: 0.6), width: 0.5),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 8,
-              offset: const Offset(0, -2),
-            ),
-          ],
         ),
         padding: const EdgeInsets.fromLTRB(0, 5, 0, 8),
         // デスクトップ等の広い画面では、本体(ResponsiveWidthBox)と同じ760px

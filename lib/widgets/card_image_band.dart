@@ -47,6 +47,9 @@ class CardImageBand extends StatelessWidget {
           child: imageUrls.isEmpty
               ? _buildPlaceholder(width, height)
               : Row(
+                  // stretchにしないと各セルの高さが画像の縦横比任せになり、
+                  // BoxFit.coverを指定していてもセル内に白空白が残ってしまう。
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (int i = 0; i < imageUrls.length; i++) ...[
                       if (i > 0) Container(width: 2, color: Colors.white),
@@ -61,22 +64,24 @@ class CardImageBand extends StatelessWidget {
 
   Widget _buildPlaceholder(double bandWidth, double bandHeight) {
     const gap = 12.0;
-    final gapTotal = gap * (categories.length - 1);
-    final maxIconWidth = categories.isEmpty
-        ? bandWidth
-        : (bandWidth - gapTotal) / categories.length;
-    final iconSize = (bandHeight * 0.75).clamp(0.0, maxIconWidth);
+    final cats = categories.isEmpty ? const <String?>[null] : categories;
+    final gapTotal = gap * (cats.length - 1);
+    final maxIconWidth = (bandWidth - gapTotal) / cats.length;
+    // 高さを基準に70〜80%相当のサイズにし、幅は利用可能な分だけ広げる
+    // (以前は高さと同じ値を幅の上限にも使っていたため、線画が横長(900x600)
+    // だと正方形の枠に収まるよう不要に縮小され、左右に大きな白空白ができていた)。
+    final iconHeight = bandHeight * 0.75;
     return Container(
       alignment: Alignment.center,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          for (int i = 0; i < categories.length; i++) ...[
+          for (int i = 0; i < cats.length; i++) ...[
             if (i > 0) const SizedBox(width: gap),
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: iconSize, maxWidth: iconSize),
+              constraints: BoxConstraints(maxHeight: iconHeight, maxWidth: maxIconWidth),
               child: Image.asset(
-                CategoryPlaceholder.getImagePath(categories[i]),
+                CategoryPlaceholder.getImagePath(cats[i]),
                 fit: BoxFit.contain,
               ),
             ),

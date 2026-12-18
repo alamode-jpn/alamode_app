@@ -69,7 +69,12 @@ class Utils {
   }
 
   static void showSnackBar(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    // 前のトーストが表示中/表示待ちのまま残っていると、既定では新しいトーストが
+    // その後ろに列を作ってしまい、トーストがいつまでも消えないように見えて
+    // しまうため、新しいものを出す前に必ず前のものを即時消去する。
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(content: Text(message)),
     );
   }
@@ -2231,7 +2236,13 @@ class _PresentListState extends State<PresentList> {
     final myGeneration = ++_deleteBatchGeneration;
     const undoWindow = Duration(seconds: 4);
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    // 連続して削除すると、前のバッチ用SnackBarがまだ表示中/表示待ちのまま
+    // 新しいSnackBarが後ろに列を作ってしまい、何件も削除するとトーストが
+    // 何十秒も消えないように見えていた。常に前のものを即時消去してから
+    // 最新の合算件数のSnackBarだけを出す。
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
       SnackBar(
         content: Text('${_pendingDeleteItems.length}件削除しました'),
         duration: undoWindow,
@@ -2263,11 +2274,7 @@ class _PresentListState extends State<PresentList> {
         }
       }
       if (queuedOffline && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('オフラインのため削除を保留しました。オンラインになると自動で反映されます。'),
-          ),
-        );
+        Utils.showSnackBar(context, 'オフラインのため削除を保留しました。オンラインになると自動で反映されます。');
       }
     });
   }
