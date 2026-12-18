@@ -14,7 +14,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alamode_app/main.dart';
-import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:alamode_app/widgets/card_image_band.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
 import 'package:alamode_app/services/auth_service.dart';
@@ -3072,12 +3071,11 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   final _brandFocusNode = FocusNode();
   Map<String, dynamic>? _linkedItem;
   bool _showApprovalPrompt = false;
-  // 初期値は非公開（運営の承認制のもと、ユーザーが明示的にオンにした
-  // 場合のみ公開対象になる）。
+  // 初期値は非公開。ユーザーが明示的にオンにした場合のみ公開対象になる。
   bool _isPublic = false;
-  // Searchへの実際の掲載状態。private=非公開 / pending=審査中 /
-  // approved=公開中。公開対象になり得るのは運営が承認した場合のみで、
-  // ユーザーが_isPublicをオンにしただけではpendingにしかならない。
+  // Searchへの実際の掲載状態。private=非公開 / approved=公開中。
+  // 事前審査は行わないため、_isPublicをオンにした時点でapprovedになる
+  // (多くの通報を受けた写真はDB側のビューで自動的に除外される)。
   String _publicStatus = 'private';
   bool _isSaving = false;
   late String _initialSnapshot;
@@ -3668,8 +3666,9 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'オンにすると、運営の確認後にSearchの商品ページに「ユーザーの写真」'
-                          'として、金額と年月と一緒に表示されます。\n'
+                          'オンにすると、すぐにSearchの商品ページに「ユーザーの写真」'
+                          'として、金額と年月と一緒に表示されます。多くの通報を受けた'
+                          '写真は自動的に非表示になります。\n'
                           '相手の名前・感想は公開されません。人物や個人情報が写っていない'
                           '写真を選んでください。',
                           style: TextStyle(fontSize: 12, color: AppColors.blackDark),
@@ -3697,9 +3696,9 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
               value: _isPublic,
               onChanged: (value) => setState(() {
                 _isPublic = value;
-                _publicStatus = value
-                    ? (_publicStatus == 'approved' ? 'approved' : 'pending')
-                    : 'private';
+                // 事前審査は行わず、オンにした時点で即座に公開状態にする
+                // (承認待ち=pendingは使わない。通報3件で自動非表示になる)。
+                _publicStatus = value ? 'approved' : 'private';
               }),
             ),
           ],
@@ -3713,18 +3712,12 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   Widget _buildPublicStatusBadge() {
     final String label;
     final Color color;
-    switch (_isPublic ? _publicStatus : 'private') {
-      case 'approved':
-        label = '公開中';
-        color = Theme.of(context).primaryColor;
-        break;
-      case 'pending':
-        label = '審査中';
-        color = AppColors.blackLight;
-        break;
-      default:
-        label = '非公開';
-        color = AppColors.blackLight;
+    if (_isPublic) {
+      label = '公開中';
+      color = Theme.of(context).primaryColor;
+    } else {
+      label = '非公開';
+      color = AppColors.blackLight;
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -4089,38 +4082,11 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     }
   }
 
-  /// Searchへの公開状態（private/pending/approved）を保存内容から決める。
-  /// 運営の承認後に写真・金額・年月（公開対象の情報）を変更した場合は
-  /// 再審査(pending)に戻す。公開をオフにした場合は常にprivateに戻す。
-  String _computeNextPublicStatus({
-    required List<String> newImageUrls,
-    required int? newPrice,
-    required String? newDateStr,
-  }) {
-    if (!_isPublic) return 'private';
-
-    final wasApproved =
-        widget.initialPresent?['present_public_status'] == 'approved';
-    if (!wasApproved) return 'pending';
-
-    final oldImages = [
-      widget.initialPresent?['present_imageurl'],
-      widget.initialPresent?['present_imageurl2'],
-      widget.initialPresent?['present_imageurl3'],
-    ].whereType<String>().toSet();
-    final imagesChanged = oldImages.length != newImageUrls.length ||
-        !oldImages.containsAll(newImageUrls);
-
-    final priceChanged = widget.initialPresent?['present_price'] != newPrice;
-
-    final oldYearMonth = widget.initialPresent?['present_date'] != null
-        ? (widget.initialPresent!['present_date'] as String).substring(0, 7)
-        : null;
-    final newYearMonth = newDateStr?.substring(0, 7);
-    final dateChanged = oldYearMonth != newYearMonth;
-
-    return (imagesChanged || priceChanged || dateChanged) ? 'pending' : 'approved';
-  }
+  /// Searchへの公開状態（private/approved）を保存内容から決める。
+  /// 事前審査は行わないため、公開をオンにした時点で常にapprovedになる
+  /// (多くの通報を受けた場合のみDB側で一時的に非表示になる)。
+  /// 公開をオフにした場合は常にprivateに戻す。
+  String _computeNextPublicStatus() => _isPublic ? 'approved' : 'private';
 
   Future<void> _savePresent() async {
     if (!_formKey.currentState!.validate()) {
@@ -4151,11 +4117,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       final newDateStr = _selectedDate != null
           ? DateFormat('yyyy-MM-dd').format(_selectedDate!)
           : null;
-      final publicStatus = _computeNextPublicStatus(
-        newImageUrls: allImageUrls,
-        newPrice: newPrice,
-        newDateStr: newDateStr,
-      );
+      final publicStatus = _computeNextPublicStatus();
 
       final presentData = {
         'present_id': widget.initialPresent?['present_id'] ??

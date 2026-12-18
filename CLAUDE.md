@@ -283,17 +283,16 @@ lib/
 ### ユーザー投稿写真の公開機能（Supabase Storage対応、`0008_useritem_image_storage.sql` / `0009_useritem_multi_image_and_public_toggle.sql` / `0010_useritem_photo_approval.sql`）
 - 画像の保存先はSharedPreferences（端末ローカル）ではなくSupabase Storage（`useritem-images`バケット、公開読み取り・本人フォルダのみ書き込み可）。ログイン中ユーザーの新規投稿（`memo.dart`の`_savePresent`）と、ゲストからログインへの移行時（`auth_service.dart`の`_migratePresentItem`）の両方でStorageへアップロードする。ゲストのまま使い続ける画像は従来通り端末ローカル保存のまま（同期対象ではないため）。アップロード時（`saveImageLocally`/`uploadImageToStorage`、共通処理は`_processImage`）は常に一度デコード→再エンコードを通すことで、撮影位置情報(EXIF)を保存時に除去している。
 - Memoで選べる最大3枚の画像は、`useritem_image`/`useritem_image2`/`useritem_image3`の3列すべてに保存される。`useritem_public_image`ビュー・`item_image_service.dart`・`ItemDetailScreen`の画像カルーセルも3枚とも表示できる。
-- **方針（2026-12-17変更）: Searchの商品写真充実のため、運営の承認制で公開する。** 当初（`0009`時点）は投稿単位で`useritem_public`（デフォルトtrue=自動公開）を切り替えるだけだったが、以下の仕様に変更した。
+- **方針（2026-12-18変更）: 運営の承認制をやめ、自動公開＋通報による取り下げ方式にした。** `0010`時点では「公開オンにしてもpending（審査中）になるだけで、運営がSupabase側で手動承認するまで公開されない」仕様だったが、実際には承認作業の運用（admin_app側の管理画面）が未着手のままで写真が一件も公開されない状態が続いていたため、`0013_photo_auto_publish_and_report_hide.sql`で以下に変更した。
   - 公開できるのは**Searchの商品(`item_id`)に紐づき、かつユーザー自身がその紐づけを確認済み(`useritem_approved = true`)の記録の写真のみ**（自由入力の記録は対象外）。`memo.dart`の`_PresentFormWidgetState._isEligibleForPublicPhoto`で判定し、非対象の場合はトグル自体を出さず理由を表示する。
   - 公開される情報は**写真・金額・年月（日は出さない）のみ**。相手の名前・感想・評価・贈った/貰ったの区別は一切公開しない。投稿者名も出さず「ユーザーの写真」とだけ表示する。
-  - **初期値は非公開**（`useritem_public`列自体のデフォルトも`0010`でfalseに変更）。ユーザーがトグルをオンにしても即座には公開されず、新しい`useritem_public_status`列（`private`/`pending`/`approved`、`0010`で追加）が`pending`（審査中）になるだけで、運営がSupabase側で`approved`に更新して初めて`useritem_public_image`ビュー（`item_id is not null`かつ`useritem_public_status = 'approved'`に限定、価格・年月も追加）に乗り公開される。状態（非公開/審査中/公開中）はMemoの登録・編集画面にバッジで表示する（`_buildPublicStatusBadge`）。
-  - 運営の承認後に写真・金額・年月のいずれかを変更して保存すると、自動的に`pending`（再審査）へ戻す（`_PresentFormWidgetState._computeNextPublicStatus`）。
+  - **初期値は非公開**（`useritem_public`列自体のデフォルトは`0010`でfalseのまま）。ユーザーがトグルをオンにすると、事前審査なしで即座に`useritem_public_status`列（`private`/`approved`の2値。`pending`は使わなくなった）が`approved`になり、`useritem_public_image`ビュー（`item_id is not null`かつ`useritem_public_status = 'approved'`、価格・年月も表示）に乗って公開される（`_PresentFormWidgetState._computeNextPublicStatus`）。状態（非公開/公開中）はMemoの登録・編集画面にバッジで表示する（`_buildPublicStatusBadge`）。
+  - **通報3件で自動非表示**: `inquiry`テーブルに`useritem_id`列（`0013`で追加、`photo_report`時のみ設定）を追加し、`useritem_public_image`ビューの条件に「同一`useritem_id`への`inquiry_type = 'photo_report'`が3件未満」を追加した。運営の手動対応を待たずにビューから自動的に除外される（行自体は残るため、通報が取り下げられる＝他の通報が無くなるような運用は現状想定していない。3件以上の通報が付けば非表示のまま）。
   - 公開をオフにする、記録を削除する、アカウントを削除するといずれもSearchから表示されなくなる（ビューがuseritemテーブルへのライブSELECTのため、行が無くなるか条件を満たさなくなれば即座に反映される）。
-  - **運営側の承認作業自体（`useritem_public_status`を`approved`に更新する管理画面）はadmin_app側の実装が必要で、本リポジトリ（alamode_app）のスコープ外。** 現状はSupabaseダッシュボードから手動で更新する運用を想定している。
-  - 商品ページには、ユーザー投稿写真を表示している間だけ「価格や内容はユーザー投稿の情報をもとにしています。変更される場合がありますので、正確な情報は店舗・公式サイトでご確認ください。」という注釈を表示する（`_buildCommunityPhotoCaption`）。
-  - 利用規約（第5条）に、公開を選んだ写真の表示許可・運営による非公開化・取り下げ方法を明記済み。
-- **初回ログイン時の周知**: ログイン・新規登録画面の両方に常設の注意書き（`auth.dart`の`_buildPhotoPublishNotice`）を表示し、加えて初回ログイン完了後に一度だけポップアップでも案内する（`main.dart`の`_maybeShowPhotoPublishNoticeDialog`、`photo_publish_notice_seen_$uid`で表示済み管理）。いずれも「運営の確認後に公開」「初期値は非公開」である旨に更新済み。
-- 不適切な画像への対応は、通報（`ItemDetailScreen`のコミュニティ画像に「通報」ボタン→`inquiry`テーブルへ`inquiry_type: 'photo_report'`で記録）に加えて、上記の承認制そのものが事前審査として機能する。
+  - 商品ページには、ユーザー投稿写真を表示している間だけ「価格や内容はユーザー投稿の情報をもとにしています。変更される場合がありますので、正確な情報は店舗・公式サイトでご確認ください。」という注釈を表示する（`_buildCommunityPhotoCaption`）。ゲスト（未ログイン）でもこの表示・通報ボタンともにログイン状態による出し分けは行っていない（`home.dart`の`ItemDetailScreen`に`isLoggedIn`判定は無く、コミュニティ写真が存在すれば誰にでも表示される）。
+  - 利用規約（第5条）に、公開を選んだ写真の表示許可・運営による非公開化・取り下げ方法を明記済み（通報3件での自動非表示について追記が必要であれば別途対応）。
+- **初回ログイン時の周知**: ログイン・新規登録画面の両方に常設の注意書き（`auth.dart`の`_buildPhotoPublishNotice`）を表示し、加えて初回ログイン完了後に一度だけポップアップでも案内する（`main.dart`の`_maybeShowPhotoPublishNoticeDialog`、`photo_publish_notice_seen_$uid`で表示済み管理）。いずれも「オンにするとすぐ公開」「初期値は非公開」「通報により自動非表示」である旨に更新済み。
+- 不適切な画像への対応は、通報（`ItemDetailScreen`のコミュニティ画像に「通報」ボタン→`inquiry`テーブルへ`inquiry_type: 'photo_report'`・`useritem_id`付きで記録）のみで、事前審査は行わない。
 
 ## iOS/Androidアプリ化
 

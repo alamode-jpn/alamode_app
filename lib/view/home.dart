@@ -2249,6 +2249,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
     try {
       await supabase.from('inquiry').insert({
         'inquiry_type': 'photo_report',
+        'useritem_id': useritemId,
         'inquiry_content': 'useritem_id: $useritemId の写真を通報\n理由: ${reason.isEmpty ? '(未記入)' : reason}',
       });
       if (!mounted) return;

@@ -405,7 +405,8 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
           Expanded(
             child: Text(
               'ログイン中にMemoへ投稿した写真は、ご自身で「Searchの商品写真として公開する」を'
-              '選び、運営の確認を経た場合のみ、他のユーザーにも表示されます（初期値は非公開）。',
+              '選んだ場合のみ、他のユーザーにも表示されます（初期値は非公開）。'
+              '不適切な写真は通報により非表示にできます。',
               style: TextStyle(fontSize: 11, color: AppColors.blackLight, height: 1.5),
             ),
           ),

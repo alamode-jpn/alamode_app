@@ -242,7 +242,7 @@ class _UserScreenState extends State<UserScreen> {
                               ),
                             ),
                             Text(
-                              '${personPresents.length}件のプレゼント',
+                              '${personPresents.length}件の記録',
                               style: const TextStyle(
                                 fontSize: 13,
                                 color: AppColors.blackLight,
@@ -271,7 +271,7 @@ class _UserScreenState extends State<UserScreen> {
                               ),
                               const SizedBox(height: 16),
                               Text(
-                                'まだプレゼントの記録がありません',
+                                'まだお菓子の記録がありません',
                                 style: TextStyle(
                                   fontSize: 14,
                                   color: AppColors.blackLight
@@ -762,7 +762,7 @@ class _UserScreenState extends State<UserScreen> {
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            '$presentCount件のプレゼント',
+                                            '$presentCount件の記録',
                                             style: const TextStyle(
                                               color: AppColors.blackLight,
                                               fontSize: 12,
@@ -1141,8 +1141,13 @@ class _UserScreenState extends State<UserScreen> {
 
     switch (title) {
       case '人物管理':
-        Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const PersonManagementScreen()));
+        Navigator.of(context)
+            .push(MaterialPageRoute(
+                builder: (_) => const PersonManagementScreen()))
+            .then((_) {
+          // 人物管理画面での削除・統合を、設定画面の件数表示にすぐ反映する。
+          if (mounted) _loadPersonList();
+        });
         return;
       case 'データのエクスポート':
         _exportBackup();

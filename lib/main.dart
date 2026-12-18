@@ -167,9 +167,10 @@ Future<void> _showPhotoPublishNoticeDialogIfNeeded(String uid) async {
       title: const Text('写真の公開について'),
       content: const Text(
         'ログイン中にMemoへ投稿した写真は、ご自身で「Searchの商品写真として公開する」を'
-        '選び、運営の確認を経た場合のみ、その商品ページに「ユーザーの写真」として'
+        '選ぶと、すぐにその商品ページに「ユーザーの写真」として'
         '表示されます（初期値は非公開）。\n\n'
         '公開を選べるのは、Searchの商品に紐づいた記録の写真のみです。'
+        '不適切な写真は他のユーザーの通報により自動的に非表示になります。'
         'いつでもオフに戻せます（Memoの登録・編集画面）。',
         style: TextStyle(height: 1.6),
       ),
