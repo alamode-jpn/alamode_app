@@ -41,6 +41,7 @@ class AppColors {
   static const Color greyMedium = Color(0xFFE6E6E6);
   static const Color greyLight = Color(0xFFF5F5F5);
   static const Color errorColor = Color(0xFFB9727C);
+  static const Color successColor = Color(0xFF6E9A72);
   static const Color favoriteColor = Color(0xFFB9727C);
   static const Color starColor = Colors.amber;
   static const Color inputBorderColor = Color(0xFFB8B8B8);
@@ -277,24 +278,31 @@ class MyApp extends StatelessWidget {
         TargetPlatform.linux: FadeOnlyPageTransitionsBuilder(),
       },
     ),
-    snackBarTheme: SnackBarThemeData(
+    fontFamily: 'NotoSerifJP',
+  );
+
+  static SnackBarThemeData _snackBarTheme(Color primaryColor) {
+    return SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: AppColors.blackDark,
+      backgroundColor: Colors.white,
       contentTextStyle: const TextStyle(
         fontFamily: 'NotoSerifJP',
-        color: Colors.white,
+        color: AppColors.blackDark,
         fontSize: 14,
       ),
-      actionTextColor: AppColors.primaryColor.withValues(alpha: 0.85),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      actionTextColor: primaryColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: primaryColor, width: 1),
+      ),
+      elevation: 1,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       // デスクトップ等の広い画面でトーストが画面幅いっぱいに広がらないよう、
       // 本体を収めているResponsiveWidthBoxと同じ760pxを上限にする。
       // 画面が760pxより狭い（通常のスマホ幅）場合は自動的に画面幅に収まる。
       width: 760,
-    ),
-    fontFamily: 'NotoSerifJP',
-  );
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -348,10 +356,50 @@ class MyApp extends StatelessWidget {
               foregroundColor: Colors.white,
               elevation: 2,
             ),
+            snackBarTheme: _snackBarTheme(primaryColor),
           ),
           home: MainApp(),
         );
       },
+    );
+  }
+}
+
+// トースト（SnackBar）は共通テーマで白地+テーマカラー枠が基本だが、エラー・成功など
+// 色で区別したい場合もここを経由させ、黒背景には戻さず枠・文字色のみ変える。
+class AppSnackBar {
+  static void error(BuildContext context, String message, {Duration? duration}) {
+    _show(context, message, color: AppColors.errorColor, duration: duration);
+  }
+
+  static void success(BuildContext context, String message, {Duration? duration}) {
+    _show(context, message, color: AppColors.successColor, duration: duration);
+  }
+
+  static void _show(
+    BuildContext context,
+    String message, {
+    required Color color,
+    Duration? duration,
+  }) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: TextStyle(
+            fontFamily: 'NotoSerifJP',
+            color: color,
+            fontSize: 14,
+          ),
+        ),
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+          side: BorderSide(color: color, width: 1),
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: duration ?? const Duration(seconds: 4),
+      ),
     );
   }
 }

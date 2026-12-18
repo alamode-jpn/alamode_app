@@ -167,10 +167,7 @@ class _PersonKarteEditScreenState extends State<PersonKarteEditScreen> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('保存に失敗しました: $e'),
-        backgroundColor: AppColors.errorColor,
-      ));
+      AppSnackBar.error(context, '保存に失敗しました: $e');
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }

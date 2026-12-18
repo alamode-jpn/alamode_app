@@ -108,10 +108,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
         .rename(person['who_id'] as String, newName);
     if (!mounted) return;
     if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(error),
-        backgroundColor: AppColors.errorColor,
-      ));
+      AppSnackBar.error(context, error);
       return;
     }
     ScaffoldMessenger.of(context)
@@ -169,10 +166,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('削除に失敗しました: $e'),
-        backgroundColor: AppColors.errorColor,
-      ));
+      AppSnackBar.error(context, '削除に失敗しました: $e');
     }
   }
 
@@ -249,10 +243,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
       _load();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('統合に失敗しました: $e'),
-        backgroundColor: AppColors.errorColor,
-      ));
+      AppSnackBar.error(context, '統合に失敗しました: $e');
     }
   }
 

@@ -81,10 +81,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       setState(() => _birthday = picked);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('保存に失敗しました: $e'),
-        backgroundColor: AppColors.errorColor,
-      ));
+      AppSnackBar.error(context, '保存に失敗しました: $e');
     }
   }
 
@@ -95,10 +92,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       setState(() => _birthday = null);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('更新に失敗しました: $e'),
-        backgroundColor: AppColors.errorColor,
-      ));
+      AppSnackBar.error(context, '更新に失敗しました: $e');
     }
   }
 

@@ -86,7 +86,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     try {
       final data = await supabase
           .from('item')
-          .select()
+          .select('*, brand(brand_name)')
           .inFilter('item_id', favoriteIds);
 
       final fetchedIds = data.map((d) => d['item_id'].toString()).toSet();
@@ -96,7 +96,9 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
         await FavoriteService.instance.removeFavorites(invalidIds);
       }
 
-      final items = List<Map<String, dynamic>>.from(data);
+      final items = List<Map<String, dynamic>>.from(data)
+          .map(flattenItemBrandName)
+          .toList();
       if (mounted) {
         setState(() {
           _itemList = items;

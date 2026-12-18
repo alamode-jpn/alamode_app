@@ -3841,7 +3841,8 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     if (index < _existingImageUrls.length) {
       // 既存画像
       return CommonWidgets.buildImage(
-          _existingImageUrls[index], widget.presentService);
+          _existingImageUrls[index], widget.presentService,
+          fit: BoxFit.cover);
     } else {
       // 新規画像
       int newImageIndex = index - _existingImageUrls.length;

@@ -18,6 +18,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 final homeLogger = Logger('Home');
 
+/// itemテーブルを`select('*, brand(brand_name)')`のように結合取得した結果の
+/// 入れ子になった`brand: {brand_name: ...}`を`brand_name`に平坦化する。
+/// カード・詳細画面はこの平坦化済みの形を前提に表示するため、ブランド名の
+/// 表示のたびに個別でbrandテーブルを取得する必要が無くなる（N+1クエリ・
+/// スケルトン表示の解消）。ブランドが未登録・結合できなかった場合はnullのまま。
+Map<String, dynamic> flattenItemBrandName(Map<String, dynamic> item) {
+  final result = Map<String, dynamic>.from(item);
+  final brand = result.remove('brand');
+  if (brand is Map) {
+    result['brand_name'] = brand['brand_name'];
+  }
+  return result;
+}
+
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -1092,11 +1106,13 @@ class _ItemListState extends State<ItemList>
     try {
       final data = await supabase
           .from('item')
-          .select()
+          .select('*, brand(brand_name)')
           .eq('item_show_on_home', true)
           .order(_sortField, ascending: !_sortDescending)
           .limit(_maxItemsFetched);
-      final result = List<Map<String, dynamic>>.from(data);
+      final result = List<Map<String, dynamic>>.from(data)
+          .map(flattenItemBrandName)
+          .toList();
       _isOfflineFallback = false;
       await prefs.setString(_itemsCacheKey, jsonEncode(result));
       await prefs.setInt(
@@ -1414,7 +1430,7 @@ class ItemCard extends StatelessWidget {
   }
 
   Widget _buildItemHeader(BuildContext context) {
-    final brandId = item['brand_id']?.toString();
+    final brandName = item['brand_name'] as String?;
     final category = item['item_category'] as String?;
 
     return Padding(
@@ -1437,28 +1453,13 @@ class ItemCard extends StatelessWidget {
             children: [
               const Icon(Icons.storefront, size: 12, color: AppColors.blackLight),
               const SizedBox(width: 3),
-              if (brandId != null)
+              if (brandName != null && brandName.isNotEmpty)
                 Expanded(
-                  child: FutureBuilder<List<Map<String, dynamic>>>(
-                    future: supabase.from('brand').select().eq('brand_id', brandId),
-                    builder: (context, snapshot) {
-                      if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-                        return Text(
-                          snapshot.data!.first['brand_name'] as String? ?? '',
-                          style: const TextStyle(fontSize: 12, color: AppColors.blackLight),
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                        );
-                      }
-                      return Container(
-                        width: 50,
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: AppColors.greyMedium,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      );
-                    },
+                  child: Text(
+                    brandName,
+                    style: const TextStyle(fontSize: 12, color: AppColors.blackLight),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
                   ),
                 )
               else
@@ -2116,7 +2117,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         }
       },
       child: FutureBuilder<Map<String, dynamic>>(
-        future: supabase.from('item').select().eq('item_id', widget.itemId).single(),
+        future: supabase
+            .from('item')
+            .select('*, brand(brand_name)')
+            .eq('item_id', widget.itemId)
+            .single()
+            .then(flattenItemBrandName),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return Scaffold(
@@ -2946,23 +2952,13 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
       } else {
         // URLを開けない場合の処理
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('このリンクを開くことができません'),
-              backgroundColor: AppColors.errorColor,
-            ),
-          );
+          AppSnackBar.error(context, 'このリンクを開くことができません');
         }
       }
     } catch (e) {
       // エラーハンドリング
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('リンクを開けませんでした'),
-            backgroundColor: AppColors.errorColor,
-          ),
-        );
+        AppSnackBar.error(context, 'リンクを開けませんでした');
       }
     }
   }
@@ -3046,81 +3042,17 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
   }
 
   Widget _buildBrandSection(Map<String, dynamic> item) {
-    final brandId = item['brand_id']?.toString();
+    final brandName = item['brand_name'] as String?;
+    final category = item['item_category'] as String?;
 
-    if (brandId == null) {
-      return Row(
-        children: [
-          const Icon(
-            Icons.storefront,
-            size: 18,
-            color: AppColors.blackLight,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            item['brand_name'] as String? ?? '',
-            style: const TextStyle(
-              fontSize: 16,
-              color: AppColors.blackLight,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      );
+    if (brandName == null || brandName.isEmpty) {
+      return const SizedBox.shrink();
     }
 
-    return FutureBuilder<List<Map<String, dynamic>>>(
-      future: supabase.from('brand').select().eq('brand_id', brandId),
-      builder: (context, snapshot) {
-        if (snapshot.hasData && snapshot.data!.isNotEmpty) {
-          final brandData = snapshot.data!.first;
-          final category = item['item_category'] as String?;
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.storefront,
-                    size: 18,
-                    color: AppColors.blackLight,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    brandData['brand_name'] as String? ?? '',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      color: AppColors.blackLight,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-              if (category != null && category.isNotEmpty) ...[  
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.greyLight,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.greyMedium),
-                  ),
-                  child: Text(
-                    category,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: AppColors.blackLight,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          );
-        }
-        return Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
             const Icon(
               Icons.storefront,
@@ -3128,19 +3060,36 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               color: AppColors.blackLight,
             ),
             const SizedBox(width: 6),
-            // ブランド名取得中は空欄になり、遅れて表示されると「壊れた？」と
-            // 見えてしまうため、取得完了まで簡易的なプレースホルダーを表示する。
-            Container(
-              width: 80,
-              height: 16,
-              decoration: BoxDecoration(
-                color: AppColors.greyMedium,
-                borderRadius: BorderRadius.circular(4),
+            Text(
+              brandName,
+              style: const TextStyle(
+                fontSize: 16,
+                color: AppColors.blackLight,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
-        );
-      },
+        ),
+        if (category != null && category.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.greyLight,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppColors.greyMedium),
+            ),
+            child: Text(
+              category,
+              style: const TextStyle(
+                fontSize: 13,
+                color: AppColors.blackLight,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 

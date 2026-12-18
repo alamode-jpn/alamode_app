@@ -155,15 +155,7 @@ class _UserScreenState extends State<UserScreen> {
         setState(() => _isLoading = false);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('データの読み込みに失敗しました: $e'),
-            backgroundColor: AppColors.errorColor,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-        );
+        AppSnackBar.error(context, 'データの読み込みに失敗しました: $e');
       }
     }
   }
@@ -2216,14 +2208,7 @@ class _ContactFormWidgetState extends State<_ContactFormWidget> {
   }
 
   void _showValidationError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: AppColors.errorColor,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-      ),
-    );
+    AppSnackBar.error(context, message);
   }
 
   bool _isNetworkError(String error) {
@@ -2277,13 +2262,7 @@ class _ContactFormWidgetState extends State<_ContactFormWidget> {
     // 実際には何もしない（ボットに気づかれて手口を変えられるのを避けるため）。
     if (_honeypotController.text.isNotEmpty) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('送信しました。内容によっては返信が届かない場合がございます。'),
-          backgroundColor: Colors.green,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppSnackBar.success(context, '送信しました。内容によっては返信が届かない場合がございます。');
       _clearForm();
       setState(() => _expandedSection = -1);
       return;
@@ -2314,13 +2293,7 @@ class _ContactFormWidgetState extends State<_ContactFormWidget> {
       await prefs.setInt(
           _lastInquirySubmitKey, DateTime.now().millisecondsSinceEpoch);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('送信しました。内容によっては返信が届かない場合がございます。'),
-          backgroundColor: Colors.green,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppSnackBar.success(context, '送信しました。内容によっては返信が届かない場合がございます。');
       _clearForm();
       setState(() => _expandedSection = -1);
     } catch (e) {
@@ -2328,13 +2301,7 @@ class _ContactFormWidgetState extends State<_ContactFormWidget> {
       final message = _isNetworkError(e.toString())
           ? 'ネットワークに接続できません。通信環境をご確認のうえ、もう一度お試しください。'
           : '送信に失敗しました: $e';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: AppColors.errorColor,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      AppSnackBar.error(context, message);
     }
   }
 
@@ -2734,12 +2701,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('保存に失敗しました: $e'),
-              backgroundColor: AppColors.errorColor,
-              behavior: SnackBarBehavior.floating),
-        );
+        AppSnackBar.error(context, '保存に失敗しました: $e');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -2754,12 +2716,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
     final count = prefs.getInt('${key}_$dateStr') ?? 0;
     if (count >= 3) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('本日の変更上限（3回）に達しました'),
-              backgroundColor: AppColors.errorColor,
-              behavior: SnackBarBehavior.floating),
-        );
+        AppSnackBar.error(context, '本日の変更上限（3回）に達しました');
       }
       return false;
     }
@@ -2810,12 +2767,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('変更に失敗しました: $e'),
-              backgroundColor: AppColors.errorColor,
-              behavior: SnackBarBehavior.floating),
-        );
+        AppSnackBar.error(context, '変更に失敗しました: $e');
       }
     }
   }
@@ -2899,12 +2851,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('変更に失敗しました: $e'),
-              backgroundColor: AppColors.errorColor,
-              behavior: SnackBarBehavior.floating),
-        );
+        AppSnackBar.error(context, '変更に失敗しました: $e');
       }
     }
   }
@@ -3011,12 +2958,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text('削除に失敗しました: $e'),
-              backgroundColor: AppColors.errorColor,
-              behavior: SnackBarBehavior.floating),
-        );
+        AppSnackBar.error(context, '削除に失敗しました: $e');
       }
     } finally {
       if (mounted) setState(() => _isDeletingAccount = false);
