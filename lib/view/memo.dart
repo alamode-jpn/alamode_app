@@ -2910,6 +2910,24 @@ class PresentFormWidget extends StatefulWidget {
   State<PresentFormWidget> createState() => _PresentFormWidgetState();
 }
 
+/// 重複警告(機能2)1件分。同一商品/同一ブランドの過去の贈答、または
+/// 相手カルテ由来の注意(アレルギー・お酒不可)のいずれか。
+class _DuplicateWarning {
+  final bool isStrong;
+  final String message;
+  final DateTime? date;
+  final bool isKarteCaution;
+  final Map<String, dynamic>? matchedPresent;
+
+  const _DuplicateWarning({
+    required this.isStrong,
+    required this.message,
+    required this.date,
+    this.isKarteCaution = false,
+    this.matchedPresent,
+  });
+}
+
 class _PresentFormWidgetState extends State<PresentFormWidget> {
   final _formKey = GlobalKey<FormState>();
   final _controllers = <String, TextEditingController>{};
@@ -2942,6 +2960,13 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   late String _initialSnapshot;
   List<String> _recentBrands = [];
 
+  // 重複警告(機能2): 過去に同じ相手へ贈った記録(「贈った」のみが対象)。
+  List<Map<String, dynamic>> _sentPresents = [];
+  // 現在入力中の相手のカルテ(お酒可否・アレルギー)。該当する人物が
+  // 見つからない(新規の名前等)場合はnull。
+  Map<String, dynamic>? _whoKarte;
+  String? _whoKarteLookupName;
+
   @override
   void initState() {
     super.initState();
@@ -2950,6 +2975,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     _loadAllWhoNames();
     _loadRecentBrands();
     _loadLinkedItemIfNeeded();
+    _loadSentPresentsForDuplicateCheck();
     _whoFocusNode.addListener(() {
       if (_whoFocusNode.hasFocus) {
         setState(() => _showWhoSuggestions = true);
@@ -2959,6 +2985,183 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         });
       }
     });
+    _whoFieldController.addListener(_onWhoOrItemChanged);
+    _controllers['present_name']!.addListener(_onWhoOrItemChanged);
+    _controllers['present_brand']!.addListener(_onWhoOrItemChanged);
+    // 初期表示時点(編集時など、既に相手・商品が入っている場合)にも反映する。
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onWhoOrItemChanged());
+  }
+
+  /// 重複警告(機能2)のため、自分の「贈った」記録を一度だけ読み込む。
+  Future<void> _loadSentPresentsForDuplicateCheck() async {
+    try {
+      final all = await widget.presentService.getAllPresents();
+      if (!mounted) return;
+      setState(() {
+        _sentPresents = all.where((p) => p['present_type'] == 'sent').toList();
+      });
+    } catch (_) {
+      // 失敗しても警告機能が使えないだけで、記録自体はできるようにする。
+    }
+  }
+
+  void _onWhoOrItemChanged() {
+    setState(() {}); // 重複警告バナーを再計算させる
+    _lookupWhoKarte();
+  }
+
+  Future<void> _lookupWhoKarte() async {
+    final name = _whoFieldController.text.trim();
+    if (name.isEmpty) {
+      if (mounted) setState(() {
+        _whoKarte = null;
+        _whoKarteLookupName = null;
+      });
+      return;
+    }
+    if (name == _whoKarteLookupName) return;
+    _whoKarteLookupName = name;
+    try {
+      final whoId = widget.initialPresent?['present_who_id'] as String? ??
+          await PersonService.instance.findWhoIdByName(name);
+      final person = whoId == null ? null : await PersonService.instance.getPerson(whoId);
+      if (!mounted || name != _whoFieldController.text.trim()) return;
+      setState(() => _whoKarte = person);
+    } catch (_) {
+      // カルテが引けなくても記録自体はできるようにする。
+    }
+  }
+
+  /// 重複警告(機能2)の判定結果。強い警告(同一商品名)・弱い注意(同一ブランド)・
+  /// カルテ由来の注意(アレルギー・お酒不可)をまとめて返す。
+  List<_DuplicateWarning> _computeDuplicateWarnings() {
+    // 「贈った」記録を作成/編集している場合のみ警告する(これから贈ろうと
+    // している相手への注意のため、「貰った」記録では意味がない)。
+    if (_presentType != 'sent') return const [];
+    final whoName = _whoFieldController.text.trim();
+    final presentName = _controllers['present_name']!.text.trim();
+    final brandName = _controllers['present_brand']!.text.trim();
+    if (whoName.isEmpty || (presentName.isEmpty && brandName.isEmpty)) {
+      return const [];
+    }
+    final selfId = widget.initialPresent?['present_id'];
+    final warnings = <_DuplicateWarning>[];
+
+    for (final p in _sentPresents) {
+      if (p['present_id'] == selfId) continue;
+      if ((p['present_who'] as String? ?? '').trim() != whoName) continue;
+      final date = DateTime.tryParse(p['present_date'] as String? ?? '');
+      final pName = (p['present_name'] as String? ?? '').trim();
+      final pBrand = (p['present_brand'] as String? ?? '').trim();
+      if (presentName.isNotEmpty && pName == presentName) {
+        warnings.add(_DuplicateWarning(
+          isStrong: true,
+          message: '同じ商品を贈っています',
+          date: date,
+          matchedPresent: p,
+        ));
+      } else if (brandName.isNotEmpty && pBrand == brandName) {
+        warnings.add(_DuplicateWarning(
+          isStrong: false,
+          message: '同じブランドのお菓子を贈っています',
+          date: date,
+          matchedPresent: p,
+        ));
+      }
+    }
+    // 新しい記録を優先して表示する(同種の警告が複数あっても代表1件のみ)。
+    warnings.sort((a, b) {
+      if (a.date == null) return 1;
+      if (b.date == null) return -1;
+      return b.date!.compareTo(a.date!);
+    });
+    final deduped = <_DuplicateWarning>[];
+    for (final w in warnings) {
+      if (deduped.any((d) => d.isStrong == w.isStrong)) continue;
+      deduped.add(w);
+    }
+
+    final karte = _whoKarte;
+    if (karte != null) {
+      final alcoholOk = karte['who_alcohol_ok'] as String?;
+      if (alcoholOk == 'no') {
+        deduped.add(const _DuplicateWarning(
+          isStrong: true,
+          message: 'この相手はお酒が不可と登録されています',
+          date: null,
+          isKarteCaution: true,
+        ));
+      }
+      final allergy = karte['who_allergy'] as String?;
+      if (allergy != null && allergy.isNotEmpty) {
+        deduped.add(_DuplicateWarning(
+          isStrong: true,
+          message: 'アレルギー登録があります: $allergy',
+          date: null,
+          isKarteCaution: true,
+        ));
+      }
+    }
+    return deduped;
+  }
+
+  Widget _buildDuplicateWarningBanner() {
+    final warnings = _computeDuplicateWarnings();
+    if (warnings.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: warnings.map((w) {
+          final now = DateTime.now();
+          final isRecent = w.date != null &&
+              now.difference(w.date!).inDays <= 365;
+          final color = w.isKarteCaution
+              ? AppColors.errorColor
+              : (w.isStrong ? AppColors.errorColor : AppColors.blackLight);
+          final text = w.isKarteCaution
+              ? w.message
+              : (w.date == null
+                  ? 'この相手には${w.message}'
+                  : 'この相手には${w.date!.year}年${w.date!.month}月に${w.message}');
+          final content = Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: isRecent || w.isKarteCaution ? 0.1 : 0.05),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                  color: color.withValues(alpha: isRecent || w.isKarteCaution ? 0.4 : 0.2)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 16, color: color),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(text, style: TextStyle(fontSize: 12, color: color)),
+                ),
+                if (w.matchedPresent != null)
+                  Icon(Icons.chevron_right, size: 16, color: color),
+              ],
+            ),
+          );
+          if (w.matchedPresent == null) return content;
+          return GestureDetector(
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PresentFormWidget(
+                  initialPresent: w.matchedPresent,
+                  presentService: widget.presentService,
+                ),
+              ),
+            ),
+            child: content,
+          );
+        }).toList(),
+      ),
+    );
   }
 
   Future<void> _loadAllWhoNames() async {
@@ -4213,6 +4416,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
             const SizedBox(height: 24),
             _buildSectionHeading('Who', _presentType == 'sent' ? '贈った相手' : '贈ってくれた人'),
             _buildWhoField(whoLabel),
+            _buildDuplicateWarningBanner(),
             const SizedBox(height: 24),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
