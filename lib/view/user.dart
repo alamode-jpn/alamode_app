@@ -26,11 +26,80 @@ class _UserScreenState extends State<UserScreen> {
   late PresentManagementService _presentService;
   bool _isLoading = true;
 
+  // 賞味期限の見守り(機能7)・お返しのリマインド(機能3)。いずれも初期値オフ。
+  static const String _expiryNotifKey = 'expiry_notification_enabled';
+  static const String _returnNotifKey = 'return_reminder_enabled';
+  bool _expiryNotifEnabled = false;
+  bool _returnNotifEnabled = false;
+
   @override
   void initState() {
     super.initState();
     _presentService = PresentManagementService();
     _loadPersonList();
+    _loadNotificationSettings();
+  }
+
+  Future<void> _loadNotificationSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _expiryNotifEnabled = prefs.getBool(_expiryNotifKey) ?? false;
+      _returnNotifEnabled = prefs.getBool(_returnNotifKey) ?? false;
+    });
+  }
+
+  Future<void> _setExpiryNotif(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_expiryNotifKey, value);
+    if (mounted) setState(() => _expiryNotifEnabled = value);
+  }
+
+  Future<void> _setReturnNotif(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_returnNotifKey, value);
+    if (mounted) setState(() => _returnNotifEnabled = value);
+  }
+
+  Widget _buildNotificationSection() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(color: AppColors.shadowColor, blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        children: [
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('賞味期限のお知らせ',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+              'Webではプッシュ通知の代わりに、起動時に一覧で知らせます。',
+              style: TextStyle(fontSize: 12, color: AppColors.blackLight),
+            ),
+            value: _expiryNotifEnabled,
+            onChanged: _setExpiryNotif,
+          ),
+          const Divider(height: 1),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('お返しのリマインド',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+              'Webではプッシュ通知の代わりに、起動時に一覧で知らせます。',
+              style: TextStyle(fontSize: 12, color: AppColors.blackLight),
+            ),
+            value: _returnNotifEnabled,
+            onChanged: _setReturnNotif,
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _loadPersonList() async {
@@ -416,6 +485,8 @@ class _UserScreenState extends State<UserScreen> {
                 _buildPersonListSection(),
                 const SizedBox(height: 32),
                 _buildAuthSection(),
+                const SizedBox(height: 16),
+                _buildNotificationSection(),
                 const SizedBox(height: 16),
                 _buildSettingsSection(),
               ],

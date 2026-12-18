@@ -951,7 +951,7 @@ class PresentManagementService {
     try {
       final data = await supabase
           .from('event')
-          .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, useritem_public_status, item_id, useritem_approved), who(who_id, who_name)')
+          .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, useritem_public_status, useritem_best_before, useritem_eaten, useritem_return_done, item_id, useritem_approved), who(who_id, who_name)')
           .eq('user_id', uid)
           .order('event_createdate', ascending: false);
       results = (data as List).map((e) => _supabaseToPresent(e as Map<String, dynamic>)).toList();
@@ -1023,6 +1023,9 @@ class PresentManagementService {
       'present_imageurl3': useritem['useritem_image3'],
       'present_public': useritem['useritem_public'] ?? true,
       'present_public_status': useritem['useritem_public_status'] ?? 'private',
+      'present_best_before': useritem['useritem_best_before'],
+      'present_eaten': useritem['useritem_eaten'] ?? false,
+      'present_return_done': useritem['useritem_return_done'] ?? false,
       'present_createdate': event['event_createdate'] ?? DateTime.now().toIso8601String(),
       '_event_id': event['event_id'],
       '_useritem_id': useritem['useritem_id'],
@@ -1057,6 +1060,9 @@ class PresentManagementService {
       'useritem_image3': data['present_imageurl3'],
       'useritem_public': data['present_public'] ?? true,
       'useritem_public_status': data['present_public_status'] ?? 'private',
+      'useritem_best_before': data['present_best_before'],
+      'useritem_eaten': data['present_eaten'] ?? false,
+      'useritem_return_done': data['present_return_done'] ?? false,
       'useritem_createdate': DateTime.now().toIso8601String(),
       'useritem_update': DateTime.now().toIso8601String(),
     }).select('useritem_id').single();
@@ -1100,6 +1106,9 @@ class PresentManagementService {
       'useritem_image3': data['present_imageurl3'],
       'useritem_public': data['present_public'] ?? true,
       'useritem_public_status': data['present_public_status'] ?? 'private',
+      'useritem_best_before': data['present_best_before'],
+      'useritem_eaten': data['present_eaten'] ?? false,
+      'useritem_return_done': data['present_return_done'] ?? false,
       'useritem_update': DateTime.now().toIso8601String(),
     }).eq('useritem_id', useritemId).eq('user_id', uid);
     await supabase.from('event').update({
@@ -1151,7 +1160,7 @@ class PresentManagementService {
     final uid = AuthService.instance.userId!;
     final data = await supabase
         .from('event')
-        .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, useritem_public_status, item_id, useritem_approved), who(who_id, who_name)')
+        .select('event_id, event_how, event_reaction_rating, event_date, event_memo, event_createdate, useritem(useritem_id, useritem_name, useritem_brand, useritem_category, useritem_price, useritem_roomtemperature, useritem_individualwrapping, useritem_online, useritem_alcohol, useritem_memo, useritem_image, useritem_image2, useritem_image3, useritem_public, useritem_public_status, useritem_best_before, useritem_eaten, useritem_return_done, item_id, useritem_approved), who(who_id, who_name)')
         .eq('user_id', uid)
         .eq('who_id', whoId)
         .order('event_date', ascending: false);
@@ -1205,6 +1214,11 @@ class _PresentListState extends State<PresentList> {
   static const String _ignoredDuplicateBrandPairsKey =
       'ignored_duplicate_brand_pairs';
 
+  // 賞味期限の見守り(機能7)・お返しのリマインド(機能3)。Webではプッシュ通知の
+  // 代わりに、起動時にここで一覧表示する(Settingで初期値オフ、オンの場合のみ)。
+  bool _expiryNotifEnabled = false;
+  bool _returnNotifEnabled = false;
+
   @override
   void initState() {
     super.initState();
@@ -1215,6 +1229,71 @@ class _PresentListState extends State<PresentList> {
     await _loadTabState();
     await _loadPresentList();
     await _loadSortOrder();
+    await _loadNotificationSettings();
+  }
+
+  Future<void> _loadNotificationSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _expiryNotifEnabled = prefs.getBool('expiry_notification_enabled') ?? false;
+      _returnNotifEnabled = prefs.getBool('return_reminder_enabled') ?? false;
+    });
+  }
+
+  List<Map<String, dynamic>> get _duePresentsForExpiry {
+    final now = DateTime.now();
+    return _presentList.where((p) {
+      if (p['present_type'] != 'received') return false;
+      if (p['present_eaten'] == true) return false;
+      final bestBeforeStr = p['present_best_before'] as String?;
+      if (bestBeforeStr == null) return false;
+      final bestBefore = DateTime.tryParse(bestBeforeStr);
+      if (bestBefore == null) return false;
+      final days = DateTime(bestBefore.year, bestBefore.month, bestBefore.day)
+          .difference(DateTime(now.year, now.month, now.day))
+          .inDays;
+      return days <= 3;
+    }).toList();
+  }
+
+  List<Map<String, dynamic>> get _duePresentsForReturn {
+    final now = DateTime.now();
+    return _presentList.where((p) {
+      if (p['present_type'] != 'received') return false;
+      if (p['present_return_done'] == true) return false;
+      final dateStr = p['present_date'] as String?;
+      if (dateStr == null) return false;
+      final date = DateTime.tryParse(dateStr);
+      if (date == null) return false;
+      return now.difference(date).inDays >= 14;
+    }).toList();
+  }
+
+  Widget _buildNotificationBanner() {
+    final expiryDue = _expiryNotifEnabled ? _duePresentsForExpiry : <Map<String, dynamic>>[];
+    final returnDue = _returnNotifEnabled ? _duePresentsForReturn : <Map<String, dynamic>>[];
+    if (expiryDue.isEmpty && returnDue.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (expiryDue.isNotEmpty)
+            Text(
+              '⏰ 賞味期限が近い記録が${expiryDue.length}件あります',
+              style: const TextStyle(fontSize: 12, color: AppColors.blackDark),
+            ),
+          if (returnDue.isNotEmpty)
+            Text(
+              '🎁 お返しがまだの記録が${returnDue.length}件あります',
+              style: const TextStyle(fontSize: 12, color: AppColors.blackDark),
+            ),
+        ],
+      ),
+    );
   }
 
   /// アプリ起動直後に無条件でログイン案内を出すのをやめ、ゲストが最初の
@@ -1878,6 +1957,7 @@ class _PresentListState extends State<PresentList> {
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                     child: _buildPresentImages(present),
                   ),
+                  _buildExpiryBadge(present),
                   _buildPresentFooter(present),
                 ],
               ),
@@ -2041,6 +2121,41 @@ class _PresentListState extends State<PresentList> {
             return Padding(padding: const EdgeInsets.only(top: 4), child: chips);
           }),
           const SizedBox(height: 4),
+        ],
+      ),
+    );
+  }
+
+  // 賞味期限の見守り(機能7): 食べ終わっておらず、賞味期限が入力されている
+  // 「貰った」記録に、残り日数を静かに(責める表現を使わず)表示する。
+  Widget _buildExpiryBadge(Map<String, dynamic> present) {
+    if (present['present_type'] != 'received') return const SizedBox.shrink();
+    if (present['present_eaten'] == true) return const SizedBox.shrink();
+    final bestBeforeStr = present['present_best_before'] as String?;
+    if (bestBeforeStr == null) return const SizedBox.shrink();
+    final bestBefore = DateTime.tryParse(bestBeforeStr);
+    if (bestBefore == null) return const SizedBox.shrink();
+    final today = DateTime.now();
+    final days = DateTime(bestBefore.year, bestBefore.month, bestBefore.day)
+        .difference(DateTime(today.year, today.month, today.day))
+        .inDays;
+    // 見た目がうるさくならないよう、近い場合(前後30日)のみ表示する。
+    if (days.abs() > 30) return const SizedBox.shrink();
+    final String label;
+    if (days > 0) {
+      label = '賞味期限まであと$days日';
+    } else if (days == 0) {
+      label = '賞味期限は今日までです';
+    } else {
+      label = '賞味期限を${-days}日過ぎています';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+      child: Row(
+        children: [
+          Icon(Icons.schedule, size: 12, color: AppColors.blackLight.withValues(alpha: 0.7)),
+          const SizedBox(width: 4),
+          Text(label, style: TextStyle(fontSize: 11, color: AppColors.blackLight.withValues(alpha: 0.9))),
         ],
       ),
     );
@@ -2328,6 +2443,7 @@ class _PresentListState extends State<PresentList> {
       body: Column(
         children: [
           _buildTypeToggle(),
+          _buildNotificationBanner(),
           _buildFilterAndSortRow(),
           if (_brandDuplicatePair != null) _buildBrandDuplicateBanner(),
           Expanded(
@@ -2960,6 +3076,11 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   late String _initialSnapshot;
   List<String> _recentBrands = [];
 
+  // 賞味期限の見守り(機能7)・お返しの目安と時期(機能3)。
+  DateTime? _bestBeforeDate;
+  bool _isEaten = false;
+  bool _isReturnDone = false;
+
   // 重複警告(機能2): 過去に同じ相手へ贈った記録(「贈った」のみが対象)。
   List<Map<String, dynamic>> _sentPresents = [];
   // 現在入力中の相手のカルテ(お酒可否・アレルギー)。該当する人物が
@@ -3382,6 +3503,10 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     _presentReaction = widget.initialPresent?['present_reaction'] ?? 0;
     _publicStatus = widget.initialPresent?['present_public_status'] ?? 'private';
     _isPublic = _publicStatus != 'private';
+    final bestBeforeStr = widget.initialPresent?['present_best_before'] as String?;
+    _bestBeforeDate = bestBeforeStr == null ? null : DateTime.tryParse(bestBeforeStr);
+    _isEaten = widget.initialPresent?['present_eaten'] ?? false;
+    _isReturnDone = widget.initialPresent?['present_return_done'] ?? false;
 
     // 画像URLの初期化（複数対応）
     if (widget.initialPresent?['present_imageurl'] != null) {
@@ -3412,6 +3537,9 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       _isPublic.toString(),
       _existingImageUrls.join(','),
       _pickedFiles.length.toString(),
+      _bestBeforeDate?.toIso8601String() ?? '',
+      _isEaten.toString(),
+      _isReturnDone.toString(),
     ].join('|');
   }
 
@@ -4046,6 +4174,11 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
         'present_memo': _controllers['present_memo']!.text,
         'present_public': _isPublic,
         'present_public_status': publicStatus,
+        'present_best_before': _bestBeforeDate != null
+            ? DateFormat('yyyy-MM-dd').format(_bestBeforeDate!)
+            : null,
+        'present_eaten': _isEaten,
+        'present_return_done': _isReturnDone,
       };
 
       bool wasQueuedOffline;
@@ -4269,6 +4402,135 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     );
   }
 
+  // 賞味期限の見守り(機能7)。「貰った」記録にのみ表示する。
+  Widget _buildExpirySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSectionHeading('Best Before', '賞味期限(任意)'),
+        GestureDetector(
+          onTap: () async {
+            final primary = Theme.of(context).primaryColor;
+            final picked = await showDatePicker(
+              context: context,
+              initialDate: _bestBeforeDate ?? DateTime.now(),
+              firstDate: DateTime(2000),
+              lastDate: DateTime(2100),
+              builder: (ctx, child) => Theme(
+                data: Theme.of(ctx).copyWith(colorScheme: ColorScheme.light(primary: primary)),
+                child: child!,
+              ),
+            );
+            if (picked != null) setState(() => _bestBeforeDate = picked);
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.cardBackground,
+              border: Border.all(color: AppColors.inputBorderColor),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  _bestBeforeDate != null
+                      ? DateFormat('yyyy/MM/dd').format(_bestBeforeDate!)
+                      : '未設定',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: _bestBeforeDate != null ? AppColors.blackDark : AppColors.blackLight,
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (_bestBeforeDate != null)
+                      GestureDetector(
+                        onTap: () => setState(() => _bestBeforeDate = null),
+                        child: const Padding(
+                          padding: EdgeInsets.only(right: 8),
+                          child: Icon(Icons.clear, size: 20, color: AppColors.blackLight),
+                        ),
+                      ),
+                    const Icon(Icons.calendar_month, color: AppColors.blackLight),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Checkbox(
+              value: _isEaten,
+              onChanged: (v) => setState(() => _isEaten = v ?? false),
+            ),
+            const Text('食べ終わった', style: TextStyle(fontSize: 13, color: AppColors.blackLight)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // お返しの目安と時期(機能3)。「貰った」記録にのみ表示する。
+  Widget _buildReturnGiftSection() {
+    final price = int.tryParse(_controllers['present_price']!.text.replaceAll(',', ''));
+    final receivedDate = _selectedDate;
+    final currencyFormat = NumberFormat('#,###');
+
+    String? amountLabel;
+    if (price != null && price > 0) {
+      final min = (price / 2).round();
+      amountLabel = '¥${currencyFormat.format(min)}〜¥${currencyFormat.format(price)}程度';
+    }
+    String? timingLabel;
+    if (receivedDate != null) {
+      final deadline = receivedDate.add(const Duration(days: 30));
+      timingLabel = '${deadline.month}月頃まで(貰ってから1か月以内が目安)';
+    }
+
+    if (amountLabel == null && timingLabel == null) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.greyLight,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('お返しの目安',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.blackDark)),
+          const SizedBox(height: 6),
+          if (amountLabel != null)
+            Text('金額: $amountLabel', style: const TextStyle(fontSize: 13, color: AppColors.blackDark)),
+          if (timingLabel != null) ...[
+            const SizedBox(height: 2),
+            Text('時期: $timingLabel', style: const TextStyle(fontSize: 13, color: AppColors.blackDark)),
+          ],
+          const SizedBox(height: 4),
+          const Text(
+            '※ あくまで目安です。関係性により異なります。',
+            style: TextStyle(fontSize: 11, color: AppColors.blackLight),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Checkbox(
+                value: _isReturnDone,
+                onChanged: (v) => setState(() => _isReturnDone = v ?? false),
+              ),
+              const Text('お返し済み', style: TextStyle(fontSize: 13, color: AppColors.blackLight)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildFormTypeToggle() {
     return Container(
       margin: const EdgeInsets.only(bottom: 24),
@@ -4473,6 +4735,12 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 ),
               ],
             ),
+            if (_presentType == 'received') ...[
+              const SizedBox(height: 24),
+              _buildExpirySection(),
+              const SizedBox(height: 24),
+              _buildReturnGiftSection(),
+            ],
             const SizedBox(height: 24),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
