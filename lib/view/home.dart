@@ -3031,6 +3031,15 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               ),
             ),
           ],
+          const SizedBox(height: 10),
+          Text(
+            '※情報は変更される場合があります。購入前に公式サイトや店舗でご確認ください。',
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.blackLight.withValues(alpha: 0.8),
+              height: 1.4,
+            ),
+          ),
         ],
       ),
     );

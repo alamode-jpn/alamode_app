@@ -12,8 +12,10 @@ import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/view/user.dart';
 import 'package:alamode_app/widgets/header.dart';
 import 'package:alamode_app/widgets/responsive_width.dart';
+import 'package:alamode_app/widgets/date_event_banner.dart';
 import 'package:alamode_app/services/auth_service.dart';
-import 'package:alamode_app/services/browser_back_service.dart';
+import 'package:alamode_app/services/date_event_service.dart';
+import 'package:alamode_app/view/person_detail.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -116,9 +118,9 @@ void main() async {
     }
   });
 
-  // ブラウザの「戻る」ボタンで画面遷移も戻せるようにする(Web限定、
-  // ネイティブでは何もしない)。
-  initBrowserBackIntegration(navigatorKey);
+  // ブラウザの「戻る」ボタンでの画面遷移は、MaterialAppのNavigatorが標準で
+  // 持つreportsRouteUpdateToEngine(常にtrue)により、追加コードなしで
+  // 1画面分戻る動作に対応済み。
 
   runApp(MyApp());
 }
@@ -303,7 +305,6 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           title: 'a la mode－お菓子の記録帳',
           navigatorKey: navigatorKey,
-          navigatorObservers: [BrowserBackObserver()],
           scaffoldMessengerKey: scaffoldMessengerKey,
           // 日本語ローカライズ未設定のため、戻るボタンのツールチップ等
           // Flutter標準ウィジェットの一部が英語（"Back"等）のまま表示
@@ -401,6 +402,8 @@ class MainApp extends StatefulWidget {
 
 class _MainAppState extends State<MainApp> {
   int _selectedIndex = 2;
+  List<DateEvent> _dateEvents = [];
+  bool _dateEventBannerEnabled = true;
 
   @override
   void initState() {
@@ -411,13 +414,59 @@ class _MainAppState extends State<MainApp> {
     // 保存した後（PresentList側）に表示するよう変更している。
     WidgetsBinding.instance
         .addPostFrameCallback((_) => requestTrackingAuthorizationIfNeeded());
+    _loadDateEvents();
+  }
+
+  Future<void> _loadDateEvents() async {
+    final prefs = await SharedPreferences.getInstance();
+    final enabled = prefs.getBool('date_event_banner_enabled') ?? true;
+    if (!mounted) return;
+    setState(() => _dateEventBannerEnabled = enabled);
+    if (!enabled) return;
+    try {
+      final events = await computeUpcomingDateEvents(
+        presentService: widget.presentService,
+        onOpenSearch: () {
+          if (mounted) setState(() => _selectedIndex = 0);
+        },
+        onOpenPerson: (whoId, whoName) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PersonDetailScreen(whoId: whoId, whoName: whoName),
+            ),
+          );
+        },
+        onOpenPresent: (present) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PresentFormWidget(
+                initialPresent: present,
+                presentService: widget.presentService,
+              ),
+            ),
+          );
+        },
+      );
+      if (mounted) setState(() => _dateEvents = events);
+    } catch (_) {
+      // 失敗してもアプリ自体は通常通り使えるようにする。
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const Header(),
-      body: ResponsiveWidthBox(child: _getSelectedScreen(_selectedIndex)),
+      body: Column(
+        children: [
+          if (_dateEventBannerEnabled) DateEventBanner(events: _dateEvents),
+          Expanded(
+            child: ResponsiveWidthBox(child: _getSelectedScreen(_selectedIndex)),
+          ),
+        ],
+      ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,

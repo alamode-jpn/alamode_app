@@ -29,8 +29,10 @@ class _UserScreenState extends State<UserScreen> {
   // 賞味期限の見守り(機能7)・お返しのリマインド(機能3)。いずれも初期値オフ。
   static const String _expiryNotifKey = 'expiry_notification_enabled';
   static const String _returnNotifKey = 'return_reminder_enabled';
+  static const String _dateEventBannerKey = 'date_event_banner_enabled';
   bool _expiryNotifEnabled = false;
   bool _returnNotifEnabled = false;
+  bool _dateEventBannerEnabled = true;
 
   @override
   void initState() {
@@ -46,6 +48,7 @@ class _UserScreenState extends State<UserScreen> {
     setState(() {
       _expiryNotifEnabled = prefs.getBool(_expiryNotifKey) ?? false;
       _returnNotifEnabled = prefs.getBool(_returnNotifKey) ?? false;
+      _dateEventBannerEnabled = prefs.getBool(_dateEventBannerKey) ?? true;
     });
   }
 
@@ -59,6 +62,12 @@ class _UserScreenState extends State<UserScreen> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_returnNotifKey, value);
     if (mounted) setState(() => _returnNotifEnabled = value);
+  }
+
+  Future<void> _setDateEventBanner(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_dateEventBannerKey, value);
+    if (mounted) setState(() => _dateEventBannerEnabled = value);
   }
 
   Widget _buildNotificationSection() {
@@ -79,7 +88,7 @@ class _UserScreenState extends State<UserScreen> {
             title: const Text('賞味期限のお知らせ',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             subtitle: const Text(
-              'Webではプッシュ通知の代わりに、起動時に一覧で知らせます。',
+              '賞味期限の3日前と当日に知らせます。',
               style: TextStyle(fontSize: 12, color: AppColors.blackLight),
             ),
             value: _expiryNotifEnabled,
@@ -91,11 +100,32 @@ class _UserScreenState extends State<UserScreen> {
             title: const Text('お返しのリマインド',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             subtitle: const Text(
-              'Webではプッシュ通知の代わりに、起動時に一覧で知らせます。',
+              '貰ってから2週間後・1か月後を目安に、お返しが済んでいない記録を知らせます。',
               style: TextStyle(fontSize: 12, color: AppColors.blackLight),
             ),
             value: _returnNotifEnabled,
             onChanged: _setReturnNotif,
+          ),
+          const Divider(height: 1),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('日付イベントの表示',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+              'ヘッダー下に、近い日付のイベント(記念日・季節の節目など)を表示します。',
+              style: TextStyle(fontSize: 12, color: AppColors.blackLight),
+            ),
+            value: _dateEventBannerEnabled,
+            onChanged: _setDateEventBanner,
+          ),
+          const Divider(height: 1),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              '※ Webブラウザでは通知を直接送信できないため、上の「お知らせ」'
+              '「リマインド」はアプリを開いたときにまとめて一覧で知らせる形になります。',
+              style: TextStyle(fontSize: 11, color: AppColors.blackLight),
+            ),
           ),
         ],
       ),
