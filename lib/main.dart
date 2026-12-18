@@ -28,6 +28,10 @@ const List<Map<String, dynamic>> appThemes = [
 ];
 
 final ValueNotifier<int> themeNotifier = ValueNotifier<int>(0);
+// Settingの「日付イベントの表示」トグルを、既に開いているMainAppの画面へ
+// 即座に反映するための共有状態（themeNotifierと同じ仕組み）。
+final ValueNotifier<bool> dateEventBannerEnabledNotifier =
+    ValueNotifier<bool>(true);
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 final globalNavigatorKey = GlobalKey<NavigatorState>();
 final appLogger = Logger('App');
@@ -93,6 +97,8 @@ void main() async {
   final savedKey = prefs.getString('theme_key') ?? 'blue';
   themeNotifier.value =
       appThemes.indexWhere((t) => t['key'] == savedKey).clamp(0, 3);
+  dateEventBannerEnabledNotifier.value =
+      prefs.getBool('date_event_banner_enabled') ?? true;
 
   await Supabase.initialize(
     url: 'https://bdmtimgiqtcximckagle.supabase.co',
@@ -575,7 +581,6 @@ class MainApp extends StatefulWidget {
 class _MainAppState extends State<MainApp> {
   int _selectedIndex = 2;
   List<DateEvent> _dateEvents = [];
-  bool _dateEventBannerEnabled = true;
 
   @override
   void initState() {
@@ -589,12 +594,11 @@ class _MainAppState extends State<MainApp> {
     _loadDateEvents();
   }
 
+  // 表示オン/オフは dateEventBannerEnabledNotifier(buildのValueListenableBuilder)
+  // 側で判定するため、ここでは設定の値に関わらず常にイベント一覧を計算して
+  // おく。そうしないと、起動時にオフだった場合にSettingで後からオンに
+  // しても一覧が空のまま（リロードするまでイベントが出ない）になってしまう。
   Future<void> _loadDateEvents() async {
-    final prefs = await SharedPreferences.getInstance();
-    final enabled = prefs.getBool('date_event_banner_enabled') ?? true;
-    if (!mounted) return;
-    setState(() => _dateEventBannerEnabled = enabled);
-    if (!enabled) return;
     try {
       final events = await computeUpcomingDateEvents(
         presentService: widget.presentService,
@@ -633,7 +637,12 @@ class _MainAppState extends State<MainApp> {
       appBar: const Header(),
       body: Column(
         children: [
-          if (_dateEventBannerEnabled) DateEventBanner(events: _dateEvents),
+          ValueListenableBuilder<bool>(
+            valueListenable: dateEventBannerEnabledNotifier,
+            builder: (context, enabled, _) => enabled
+                ? DateEventBanner(events: _dateEvents)
+                : const SizedBox.shrink(),
+          ),
           Expanded(
             child: ResponsiveWidthBox(child: _getSelectedScreen(_selectedIndex)),
           ),

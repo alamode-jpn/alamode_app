@@ -67,6 +67,7 @@ class _UserScreenState extends State<UserScreen> {
   Future<void> _setDateEventBanner(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_dateEventBannerKey, value);
+    dateEventBannerEnabledNotifier.value = value;
     if (mounted) setState(() => _dateEventBannerEnabled = value);
   }
 

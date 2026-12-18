@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:alamode_app/main.dart';
 import 'package:alamode_app/services/date_event_service.dart';
 
 /// ヘッダー(ロゴ・レース)の下、各画面の見出しの上に出す、近い日付のイベントを
@@ -56,10 +57,15 @@ class _DateEventBannerState extends State<DateEventBanner> {
     if (widget.events.isEmpty) return const SizedBox.shrink();
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final event = widget.events[_index.clamp(0, widget.events.length - 1)];
-    final primary = Theme.of(context).primaryColor;
 
-    return SizedBox(
+    // 本体(ResponsiveWidthBox)と同じグレーを背景に敷く。これが無いと、
+    // イベントが無い間は高さ0で見えないのに対し、イベントがある間だけ
+    // 白一色の帯が画面幅いっぱいに現れ、下の「固定幅カード+グレー側帯」の
+    // レイアウトと整合しない(固定幅ではなく全画面の帯に見える)ため。
+    return Container(
+      width: double.infinity,
       height: 28,
+      color: AppColors.greyLight,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final sidePadding =
@@ -71,10 +77,10 @@ class _DateEventBannerState extends State<DateEventBanner> {
               padding: EdgeInsets.symmetric(horizontal: sidePadding),
               child: Center(
                 child: reduceMotion
-                    ? _buildLabel(event, primary)
+                    ? _buildLabel(event)
                     : AnimatedSwitcher(
                         duration: const Duration(milliseconds: 250),
-                        child: _buildLabel(event, primary, key: ValueKey(event.label)),
+                        child: _buildLabel(event, key: ValueKey(event.label)),
                       ),
               ),
             ),
@@ -84,16 +90,17 @@ class _DateEventBannerState extends State<DateEventBanner> {
     );
   }
 
-  Widget _buildLabel(DateEvent event, Color primary, {Key? key}) {
+  Widget _buildLabel(DateEvent event, {Key? key}) {
     // 自動切り替えを読み上げ対象にしない(liveRegionを付けない通常のText)。
+    // テーマカラーは白/淡い背景だと薄く読みにくいため、本文と同じ濃いグレーにする。
     return Text(
       event.label,
       key: key,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 12,
-        color: primary.withValues(alpha: 0.75),
+        color: AppColors.blackLight,
         letterSpacing: 0.6,
       ),
     );

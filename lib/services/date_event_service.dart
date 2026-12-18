@@ -43,9 +43,11 @@ DateTime _nextNthWeekday(DateTime today, int month, int weekday, int n) {
   return d;
 }
 
-String _formatLabel(DateTime today, DateTime date, String name) {
-  if (date == today) return '今日は$name';
-  return '${date.month}/${date.day}は$name';
+const _weekdayKanji = ['月', '火', '水', '木', '金', '土', '日'];
+
+String _formatLabel(DateTime date, String name) {
+  final weekday = _weekdayKanji[date.weekday - 1];
+  return '${date.month}/${date.day}($weekday)は$name';
 }
 
 /// 季節の節目(固定イベント)。ログイン有無によらず常に表示できる。
@@ -66,7 +68,7 @@ List<DateEvent> _seasonalEvents(DateTime today, VoidCallback onOpenSearch) {
     final date = e.$1(today);
     return DateEvent(
       date: date,
-      label: _formatLabel(today, date, e.$2),
+      label: _formatLabel(date, e.$2),
       isPersonal: false,
       onTap: onOpenSearch,
     );
@@ -93,7 +95,7 @@ Future<List<DateEvent>> _personalEvents(
       final whoName = b['who_name'] as String;
       events.add(DateEvent(
         date: date,
-        label: _formatLabel(today, date, '$whoNameの誕生日'),
+        label: _formatLabel(date, '$whoNameの誕生日'),
         isPersonal: true,
         onTap: () => onOpenPerson(whoId, whoName),
       ));
@@ -116,7 +118,7 @@ Future<List<DateEvent>> _personalEvents(
           if (!deadline.isBefore(today) && !deadline.isAfter(windowEnd) && whoName.isNotEmpty) {
             events.add(DateEvent(
               date: deadline,
-              label: _formatLabel(today, deadline, '${whoName}へのお返しの目安'),
+              label: _formatLabel(deadline, '${whoName}へのお返しの目安'),
               isPersonal: true,
               onTap: () => onOpenPresent(p),
             ));
@@ -134,7 +136,7 @@ Future<List<DateEvent>> _personalEvents(
             final name = p['present_name'] as String? ?? 'お菓子';
             events.add(DateEvent(
               date: date,
-              label: _formatLabel(today, date, '$nameの賞味期限'),
+              label: _formatLabel(date, '$nameの賞味期限'),
               isPersonal: true,
               onTap: () => onOpenPresent(p),
             ));
