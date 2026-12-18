@@ -29,7 +29,7 @@ const List<Map<String, dynamic>> appThemes = [
 
 final ValueNotifier<int> themeNotifier = ValueNotifier<int>(0);
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
-final navigatorKey = GlobalKey<NavigatorState>();
+final globalNavigatorKey = GlobalKey<NavigatorState>();
 final appLogger = Logger('App');
 
 class AppColors {
@@ -119,9 +119,9 @@ void main() async {
     }
   });
 
-  // ブラウザの「戻る」ボタンでの画面遷移は、MaterialAppのNavigatorが標準で
-  // 持つreportsRouteUpdateToEngine(常にtrue)により、追加コードなしで
-  // 1画面分戻る動作に対応済み。
+  // ブラウザの「戻る」「進む」ボタンは、MaterialApp.router + 独自の薄い
+  // RouterDelegate(_AppRouterDelegate)により、既存のNavigator.push/pop
+  // 呼び出しを一切変更せずに両方とも機能するようにしている。
 
   runApp(MyApp());
 }
@@ -153,7 +153,7 @@ Future<void> _showPhotoPublishNoticeDialogIfNeeded(String uid) async {
   // ログイン画面のNavigator.popが先に終わるのを待ってから表示する
   // （でないとpop()がこのダイアログ自体を閉じてしまう）。
   await Future.delayed(const Duration(milliseconds: 500));
-  final context = navigatorKey.currentContext;
+  final context = globalNavigatorKey.currentContext;
   if (context == null) return;
   showDialog(
     context: context,
@@ -196,8 +196,132 @@ class FadeOnlyPageTransitionsBuilder extends PageTransitionsBuilder {
   }
 }
 
+/// ブラウザの「戻る」だけでなく「進む」ボタンにも対応するための薄いRouter層。
+/// アプリ全体に散らばっている既存の`Navigator.push`/`Navigator.pop`呼び出しは
+/// 一切変更せず、同じ`navigatorKey`を使い続ける（このRouterDelegateは単に
+/// その既存のNavigatorを包み、push/popをNavigatorObserverで監視して
+/// ブラウザ履歴に1エントリずつ反映するだけ）。
+/// 状態として持つのは「現在の深さ(position)」という整数だけ（ブラウザの
+/// history.stateに保存できる必要があるため）。pop時にそのRouteが
+/// MaterialPageRouteであれば、再度進む(forward)が押されたときに同じ
+/// builderで再pushできるよう控えておく（他の種類のRoute、例えば
+/// ダイアログ等は「進む」での復元は行わず、位置だけ合わせる）。
+class _AppRouteInformationParser extends RouteInformationParser<int> {
+  @override
+  Future<int> parseRouteInformation(RouteInformation routeInformation) async {
+    final state = routeInformation.state;
+    if (state is num) return state.toInt();
+    return 0;
+  }
+
+  @override
+  RouteInformation restoreRouteInformation(int configuration) {
+    // Routerは「新しい履歴エントリとして積むか(push)、現在のエントリを
+    // 置き換えるか(replace)」を基本的にURIの変化で判定している。全階層で
+    // 同じURI('/')のままだと常にreplace扱いになり、ブラウザ履歴が1件も
+    // 増えず「進む」が機能しなくなるため、位置(configuration)をURIにも
+    // 反映して毎回異なるURIにする（アプリ内で実際にこのURLを参照したり
+    // 共有したりすることは想定していない）。
+    return RouteInformation(
+      uri: Uri(path: '/', queryParameters: {'p': '$configuration'}),
+      state: configuration,
+    );
+  }
+}
+
+class _HistoryObserver extends NavigatorObserver {
+  final _AppRouterDelegate delegate;
+  _HistoryObserver(this.delegate);
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    delegate._onPush();
+  }
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    delegate._onPop(route);
+  }
+}
+
+class _AppRouterDelegate extends RouterDelegate<int>
+    with ChangeNotifier, PopNavigatorRouterDelegateMixin<int> {
+  _AppRouterDelegate() {
+    _observer = _HistoryObserver(this);
+  }
+
+  // main.dartの他の箇所（ログイン通知のsnackBar表示等）からも参照している
+  // トップレベルのnavigatorKeyをそのまま使う（別のキーを新設しない）。
+  @override
+  GlobalKey<NavigatorState> get navigatorKey => globalNavigatorKey;
+
+  late final _HistoryObserver _observer;
+  int _position = 0;
+  final List<WidgetBuilder?> _redoBuilders = [];
+  // ブラウザ履歴側の操作(戻る/進む)に追従してこちらからpush/popしている間は
+  // trueにし、その間のpush/popをさらにブラウザへ報告しないようにする
+  // （二重反映や位置のズレを防ぐため）。
+  bool _syncingFromBrowser = false;
+
+  @override
+  int get currentConfiguration => _position;
+
+  void _onPush() {
+    if (_syncingFromBrowser) return;
+    _redoBuilders.clear();
+    _position++;
+    notifyListeners();
+  }
+
+  void _onPop(Route<dynamic> route) {
+    _redoBuilders.add(route is MaterialPageRoute ? route.builder : null);
+    if (_syncingFromBrowser) return;
+    _position--;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setNewRoutePath(int configuration) async {
+    final diff = configuration - _position;
+    if (diff == 0) return;
+    final nav = navigatorKey.currentState;
+    _syncingFromBrowser = true;
+    try {
+      if (diff < 0) {
+        for (var i = 0; i < -diff; i++) {
+          if (nav == null || !await nav.maybePop()) break;
+        }
+      } else {
+        for (var i = 0; i < diff; i++) {
+          if (_redoBuilders.isEmpty) break;
+          final builder = _redoBuilders.removeLast();
+          if (builder != null) {
+            nav?.push(MaterialPageRoute(builder: builder));
+          }
+        }
+      }
+    } finally {
+      _position = configuration;
+      _syncingFromBrowser = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Navigator(
+      key: navigatorKey,
+      observers: [_observer],
+      onGenerateRoute: (settings) =>
+          MaterialPageRoute(builder: (_) => MainApp()),
+    );
+  }
+}
+
 class MyApp extends StatelessWidget {
   MyApp({super.key});
+
+  final _routerDelegate = _AppRouterDelegate();
+  final _routeInformationParser = _AppRouteInformationParser();
 
   final ThemeData appTheme = ThemeData(
     scaffoldBackgroundColor: AppColors.warmWhite,
@@ -310,9 +434,10 @@ class MyApp extends StatelessWidget {
       valueListenable: themeNotifier,
       builder: (context, themeIndex, _) {
         final primaryColor = appThemes[themeIndex]['color'] as Color;
-        return MaterialApp(
+        return MaterialApp.router(
           title: 'a la mode－お菓子の記録帳',
-          navigatorKey: navigatorKey,
+          routerDelegate: _routerDelegate,
+          routeInformationParser: _routeInformationParser,
           scaffoldMessengerKey: scaffoldMessengerKey,
           // 日本語ローカライズ未設定のため、戻るボタンのツールチップ等
           // Flutter標準ウィジェットの一部が英語（"Back"等）のまま表示
@@ -358,7 +483,6 @@ class MyApp extends StatelessWidget {
             ),
             snackBarTheme: _snackBarTheme(primaryColor),
           ),
-          home: MainApp(),
         );
       },
     );
