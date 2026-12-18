@@ -7,6 +7,7 @@ import 'package:alamode_app/main.dart';
 import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:alamode_app/widgets/card_image_band.dart';
+import 'package:alamode_app/widgets/lace_band.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:alamode_app/services/favorite_service.dart';
@@ -219,13 +220,10 @@ class _HomeScreenState extends State<HomeScreen>
 
     return Scaffold(
       appBar: AppBar(
-        // 以前はtoolbarHeight(35.0、中身は空)とbottom(67.0、レース+タブ行)を
-        // 分けていたため、他タブには無い空白の帯がレース上部にできていた
-        // （Memo等はタイトル文字をtoolbarHeight自体に重ねているため空白が
-        // できない）。ここではtoolbarHeight自体をレース+タブ行の高さに
-        // 合わせ、flexibleSpaceとして中身を敷くことで、他タブと同じく
-        // 隙間なく詰める。
-        toolbarHeight: 67.0,
+        // toolbarHeight自体をレース(28px)+間隔(28px)+タブ行(32px)の
+        // 合計に合わせ、flexibleSpaceとして中身を敷くことで、他タブと
+        // 同じく隙間なく詰める。
+        toolbarHeight: 88.0,
         flexibleSpace: _buildTabBarWithArrow(context),
       ),
       body: Column(
@@ -254,17 +252,8 @@ class _HomeScreenState extends State<HomeScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          height: 35.0,
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage('assets/images/lace.webp'),
-              repeat: ImageRepeat.repeatX,
-              fit: BoxFit.fitHeight,
-            ),
-          ),
-        ),
+        const LaceBand(height: 28),
+        const SizedBox(height: 28),
         _buildTabRow(context),
       ],
     );

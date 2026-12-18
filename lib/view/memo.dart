@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alamode_app/main.dart';
 import 'package:alamode_app/widgets/card_image_band.dart';
+import 'package:alamode_app/widgets/lace_band.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/view/auth.dart';
@@ -2406,40 +2407,44 @@ class _PresentListState extends State<PresentList> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _selectionMode
-              ? '${_selectedIds.length}件選択中'
-              : (_showSentPresents ? '贈ったお菓子' : '貰ったお菓子'),
-          style: const TextStyle(fontSize: 18),
-        ),
-        actions: [
-          if (_filteredList.isNotEmpty)
-            IconButton(
-              icon: Icon(_selectionMode ? Icons.close : Icons.checklist),
-              tooltip: _selectionMode ? '選択を終了' : 'まとめて操作',
-              onPressed: () {
-                setState(() {
-                  _selectionMode = !_selectionMode;
-                  _selectedIds.clear();
-                });
-              },
-            ),
-        ],
-        toolbarHeight: 40.0,
-        flexibleSpace: Stack(
+        toolbarHeight: 96.0,
+        automaticallyImplyLeading: false,
+        // レース帯(見出しとは重ねない。下に24〜32pxの間隔を空ける)と
+        // 見出し行を縦に並べて自前で描画する。titleやactionsに任せると
+        // toolbarHeight全体の中央に配置されてしまい間隔を制御できないため。
+        flexibleSpace: Column(
           children: [
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                height: 40.0,
-                decoration: const BoxDecoration(
-                  image: DecorationImage(
-                    image: AssetImage('assets/images/lace.webp'),
-                    repeat: ImageRepeat.repeatX,
-                    fit: BoxFit.fitHeight,
-                  ),
+            const LaceBand(height: 28),
+            const SizedBox(height: 28),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _selectionMode
+                            ? '${_selectedIds.length}件選択中'
+                            : (_showSentPresents ? '贈ったお菓子' : '貰ったお菓子'),
+                        style: Theme.of(context)
+                            .appBarTheme
+                            .titleTextStyle
+                            ?.copyWith(fontSize: 18),
+                      ),
+                    ),
+                    if (_filteredList.isNotEmpty)
+                      IconButton(
+                        icon: Icon(_selectionMode ? Icons.close : Icons.checklist,
+                            color: AppColors.blackDark),
+                        tooltip: _selectionMode ? '選択を終了' : 'まとめて操作',
+                        onPressed: () {
+                          setState(() {
+                            _selectionMode = !_selectionMode;
+                            _selectedIds.clear();
+                          });
+                        },
+                      ),
+                  ],
                 ),
               ),
             ),

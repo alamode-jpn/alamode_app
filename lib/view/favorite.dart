@@ -6,6 +6,7 @@ import 'package:alamode_app/main.dart';
 import 'package:alamode_app/view/home.dart';
 import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/services/favorite_service.dart';
+import 'package:alamode_app/widgets/lace_band.dart';
 
 class FavoriteScreen extends StatefulWidget {
   final VoidCallback? onNavigateToSearch;
@@ -567,33 +568,36 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _selectionMode ? '${_selectedIds.length}件選択中' : 'お気に入り',
-          style: const TextStyle(fontSize: 18),
-        ),
-        toolbarHeight: 40.0,
-        actions: [
-          if (_filteredList.isNotEmpty)
-            IconButton(
-              icon: Icon(_selectionMode ? Icons.close : Icons.checklist),
-              tooltip: _selectionMode ? '選択を終了' : 'まとめて削除',
-              onPressed: _toggleSelectionMode,
-            ),
-        ],
-        flexibleSpace: Stack(
+        toolbarHeight: 96.0,
+        automaticallyImplyLeading: false,
+        // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
+        // PresentList.buildの同様の実装を参照)。
+        flexibleSpace: Column(
           children: [
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                height: 40.0,
-                decoration: const BoxDecoration(
-                  image: DecorationImage(
-                    image: AssetImage('assets/images/lace.webp'),
-                    repeat: ImageRepeat.repeatX,
-                    fit: BoxFit.fitHeight,
-                  ),
+            const LaceBand(height: 28),
+            const SizedBox(height: 28),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _selectionMode ? '${_selectedIds.length}件選択中' : 'お気に入り',
+                        style: Theme.of(context)
+                            .appBarTheme
+                            .titleTextStyle
+                            ?.copyWith(fontSize: 18),
+                      ),
+                    ),
+                    if (_filteredList.isNotEmpty)
+                      IconButton(
+                        icon: Icon(_selectionMode ? Icons.close : Icons.checklist,
+                            color: AppColors.blackDark),
+                        tooltip: _selectionMode ? '選択を終了' : 'まとめて削除',
+                        onPressed: _toggleSelectionMode,
+                      ),
+                  ],
                 ),
               ),
             ),

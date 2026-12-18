@@ -5,6 +5,7 @@ import 'package:alamode_app/main.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
 import 'package:alamode_app/widgets/responsive_width.dart';
+import 'package:alamode_app/widgets/lace_band.dart';
 import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/view/auth.dart';
 import 'package:alamode_app/view/legal.dart';
@@ -478,21 +479,25 @@ class _UserScreenState extends State<UserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('設定', style: TextStyle(fontSize: 18)),
-        toolbarHeight: 40.0,
-        flexibleSpace: Stack(
+        toolbarHeight: 96.0,
+        automaticallyImplyLeading: false,
+        // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
+        // PresentList.buildの同様の実装を参照)。
+        flexibleSpace: Column(
           children: [
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                height: 40.0,
-                decoration: const BoxDecoration(
-                  image: DecorationImage(
-                    image: AssetImage('assets/images/lace.webp'),
-                    repeat: ImageRepeat.repeatX,
-                    fit: BoxFit.fitHeight,
+            const LaceBand(height: 28),
+            const SizedBox(height: 28),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '設定',
+                    style: Theme.of(context)
+                        .appBarTheme
+                        .titleTextStyle
+                        ?.copyWith(fontSize: 18),
                   ),
                 ),
               ),
