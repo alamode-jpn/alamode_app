@@ -20,6 +20,8 @@ import 'package:alamode_app/widgets/person_icon.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/view/auth.dart';
 import 'package:alamode_app/view/person_management.dart';
+import 'package:alamode_app/view/person_detail.dart';
+import 'package:alamode_app/services/person_service.dart';
 import 'package:alamode_app/widgets/responsive_width.dart';
 
 final presentLogger = Logger('PresentManagement');
@@ -1012,6 +1014,7 @@ class PresentManagementService {
       'present_price': useritem['useritem_price'],
       'present_date': event['event_date'] ?? '',
       'present_who': who?['who_name'] ?? '',
+      'present_who_id': who?['who_id']?.toString(),
       'present_reaction': event['event_reaction_rating'] ?? 0,
       'present_other_conditions': CommonWidgets.serializeConditionStates(conditions),
       'present_memo': useritem['useritem_memo'] ?? '',
@@ -2002,18 +2005,32 @@ class _PresentListState extends State<PresentList> {
             ],
           ),
           const SizedBox(height: 3),
-          // Row 3: person avatar + name
-          Row(
-            children: [
-              PersonAvatar(personName: present['present_who'] ?? '', radius: 9),
-              const SizedBox(width: 4),
-              Text(
-                present['present_who'] ?? '',
-                style: const TextStyle(fontSize: 13, color: AppColors.blackLight),
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-              ),
-            ],
+          // Row 3: person avatar + name（タップで相手カルテへ）
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () {
+              final whoName = present['present_who'] as String? ?? '';
+              if (whoName.isEmpty) return;
+              final whoId = present['present_who_id'] as String? ?? whoName;
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PersonDetailScreen(whoId: whoId, whoName: whoName),
+                ),
+              );
+            },
+            child: Row(
+              children: [
+                PersonAvatar(personName: present['present_who'] ?? '', radius: 9),
+                const SizedBox(width: 4),
+                Text(
+                  present['present_who'] ?? '',
+                  style: const TextStyle(fontSize: 13, color: AppColors.blackLight),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ],
+            ),
           ),
           Builder(builder: (ctx) {
             final chips = CommonWidgets.buildConditionDisplayChips(ctx, present['present_other_conditions'] as String?);
@@ -3561,6 +3578,29 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 onChanged: (_) => setState(() {}),
               ),
             ),
+            if (whoName.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.badge_outlined),
+                tooltip: '相手カルテ',
+                onPressed: () async {
+                  final whoId = widget.initialPresent?['present_who_id']
+                          as String? ??
+                      await PersonService.instance.findWhoIdByName(whoName);
+                  if (whoId == null) {
+                    if (!mounted) return;
+                    Utils.showSnackBar(
+                        context, '保存すると相手カルテを見られるようになります');
+                    return;
+                  }
+                  if (!mounted) return;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          PersonDetailScreen(whoId: whoId, whoName: whoName),
+                    ),
+                  );
+                },
+              ),
             IconButton(
               icon: const Icon(Icons.manage_accounts_outlined),
               tooltip: '人物管理',

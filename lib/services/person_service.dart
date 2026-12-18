@@ -157,7 +157,15 @@ class PersonService {
     }).toList();
   }
 
-  /// 1人物の情報（アイコン選択・誕生日編集時の最新状態取得用）。
+  static const String karteColumns =
+      'who_id, who_name, who_birthday, who_relationship, '
+      'who_preference_tags, who_preference_note, '
+      'who_dislike_tags, who_dislike_note, '
+      'who_allergy, who_alcohol_ok, who_budget_min, who_budget_max';
+
+  /// 1人物の情報（アイコン選択・誕生日編集・相手カルテ編集時の最新状態取得用）。
+  /// ゲスト(未ログイン)時はwhoテーブル自体を持たないため、相手カルテ項目
+  /// (好み・苦手・アレルギー・お酒可否・予算帯)は常にnull/未設定で返す。
   Future<Map<String, dynamic>?> getPerson(String whoId) async {
     if (!AuthService.instance.isLoggedIn) {
       final all = await getAllWithEventCounts();
@@ -169,10 +177,57 @@ class PersonService {
     final uid = AuthService.instance.userId!;
     return await supabase
         .from('who')
-        .select('who_id, who_name, who_birthday')
+        .select(karteColumns)
         .eq('who_id', whoId)
         .eq('user_id', uid)
         .maybeSingle();
+  }
+
+  /// 名前からwho_idを引く(登録フォームでまだpresent_who_idを持たない場合に
+  /// 相手カルテへ遷移するため)。ゲストはwhoテーブルを持たないため名前自体を
+  /// who_id代わりに返す。見つからない場合はnull。
+  Future<String?> findWhoIdByName(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+    if (!AuthService.instance.isLoggedIn) return trimmed;
+    final uid = AuthService.instance.userId!;
+    final row = await supabase
+        .from('who')
+        .select('who_id')
+        .eq('user_id', uid)
+        .eq('who_name', trimmed)
+        .maybeSingle();
+    return row?['who_id']?.toString();
+  }
+
+  /// 相手カルテ(関係性・好み・苦手・アレルギー・お酒可否・予算帯)を更新する。
+  /// ログイン時のみ(whoテーブルが無いゲストでは呼ばれない想定)。
+  Future<void> updateKarte(
+    String whoId, {
+    required String? relationship,
+    required List<String> preferenceTags,
+    required String? preferenceNote,
+    required List<String> dislikeTags,
+    required String? dislikeNote,
+    required String? allergy,
+    required String alcoholOk,
+    required int? budgetMin,
+    required int? budgetMax,
+  }) async {
+    if (!AuthService.instance.isLoggedIn) return;
+    final uid = AuthService.instance.userId!;
+    await supabase.from('who').update({
+      'who_relationship': relationship,
+      'who_preference_tags': preferenceTags,
+      'who_preference_note': preferenceNote,
+      'who_dislike_tags': dislikeTags,
+      'who_dislike_note': dislikeNote,
+      'who_allergy': allergy,
+      'who_alcohol_ok': alcoholOk,
+      'who_budget_min': budgetMin,
+      'who_budget_max': budgetMax,
+      'who_update': DateTime.now().toIso8601String(),
+    }).eq('who_id', whoId).eq('user_id', uid);
   }
 
   /// 誕生日を更新する（null指定で未設定に戻す）。

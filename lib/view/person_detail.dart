@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:alamode_app/main.dart';
+import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/services/person_service.dart';
 import 'package:alamode_app/view/memo.dart';
+import 'package:alamode_app/view/person_karte_edit_screen.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
 
@@ -23,6 +25,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 
   List<Map<String, dynamic>> _presents = [];
   DateTime? _birthday;
+  Map<String, dynamic>? _person;
   bool _isLoading = true;
   String? _error;
 
@@ -45,6 +48,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       if (!mounted) return;
       setState(() {
         _presents = presents;
+        _person = person;
         _birthday = bdayStr == null ? null : DateTime.tryParse(bdayStr);
         _isLoading = false;
       });
@@ -116,19 +120,34 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
     int receivedCount = 0;
     int sentTotal = 0;
     int receivedTotal = 0;
+    int sentPriceCount = 0;
+    int receivedPriceCount = 0;
     int reactionSum = 0;
     int reactionCount = 0;
+    DateTime? lastSentDate;
     final genreCounts = <String, int>{};
 
     for (final p in _presents) {
-      final price = (p['present_price'] as num?)?.toInt() ?? 0;
+      final priceRaw = p['present_price'] as num?;
       final reaction = (p['present_reaction'] as num?)?.toInt() ?? 0;
-      if (p['present_type'] == 'sent') {
+      final isSent = p['present_type'] == 'sent';
+      if (isSent) {
         sentCount++;
-        sentTotal += price;
+        if (priceRaw != null) {
+          sentTotal += priceRaw.toInt();
+          sentPriceCount++;
+        }
+        final dateStr = p['present_date'] as String?;
+        final date = dateStr == null ? null : DateTime.tryParse(dateStr);
+        if (date != null && (lastSentDate == null || date.isAfter(lastSentDate))) {
+          lastSentDate = date;
+        }
       } else {
         receivedCount++;
-        receivedTotal += price;
+        if (priceRaw != null) {
+          receivedTotal += priceRaw.toInt();
+          receivedPriceCount++;
+        }
       }
       if (reaction > 0) {
         reactionSum += reaction;
@@ -155,14 +174,21 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
       'receivedCount': receivedCount,
       'sentTotal': sentTotal,
       'receivedTotal': receivedTotal,
+      'avgSentAmount': sentPriceCount == 0 ? null : sentTotal / sentPriceCount,
+      'avgReceivedAmount':
+          receivedPriceCount == 0 ? null : receivedTotal / receivedPriceCount,
       'avgReaction': reactionCount == 0 ? null : reactionSum / reactionCount,
       'topGenre': topGenre,
+      'lastSentDate': lastSentDate,
     };
   }
 
   Widget _buildStatsCard() {
     final stats = _buildStats();
     final avgReaction = stats['avgReaction'] as double?;
+    final avgSent = stats['avgSentAmount'] as double?;
+    final avgReceived = stats['avgReceivedAmount'] as double?;
+    final lastSentDate = stats['lastSentDate'] as DateTime?;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       padding: const EdgeInsets.all(16),
@@ -198,6 +224,25 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
             children: [
               Expanded(
                 child: _buildStatItem(
+                  '贈った平均金額',
+                  avgSent == null ? '-' : '¥${currencyFormat.format(avgSent.round())}',
+                ),
+              ),
+              Expanded(
+                child: _buildStatItem(
+                  'もらった平均金額',
+                  avgReceived == null
+                      ? '-'
+                      : '¥${currencyFormat.format(avgReceived.round())}',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildStatItem(
                   'よく選ぶジャンル',
                   stats['topGenre'] as String? ?? '-',
                 ),
@@ -211,6 +256,13 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 12),
+          _buildStatItem(
+            '最後に贈った日',
+            lastSentDate == null
+                ? '-'
+                : DateFormat('yyyy/MM/dd').format(lastSentDate),
           ),
           const Divider(height: 24),
           Row(
@@ -237,6 +289,142 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                 ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _editKarte() async {
+    final result = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PersonKarteEditScreen(
+          whoId: widget.whoId,
+          whoName: widget.whoName,
+          initialPerson: _person ?? const {},
+        ),
+      ),
+    );
+    if (result == true) await _load();
+  }
+
+  Widget _buildKarteTagsRow(String label, List<String> tags, String? note) {
+    if (tags.isEmpty && (note == null || note.isEmpty)) {
+      return _buildStatItem(label, '未設定');
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: AppColors.blackLight)),
+        const SizedBox(height: 4),
+        if (tags.isNotEmpty)
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: tags
+                .map((t) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: AppColors.greyLight,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(t, style: const TextStyle(fontSize: 11, color: AppColors.blackDark)),
+                    ))
+                .toList(),
+          ),
+        if (note != null && note.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(note, style: const TextStyle(fontSize: 13, color: AppColors.blackDark)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildKarteCard() {
+    if (!AuthService.instance.isLoggedIn) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.cardBackground,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Text(
+          '相手カルテ(好み・苦手・アレルギー等)はログインすると使えます。',
+          style: TextStyle(fontSize: 13, color: AppColors.blackLight),
+        ),
+      );
+    }
+    final person = _person ?? const {};
+    final relationship = person['who_relationship'] as String?;
+    final preferenceTags = (person['who_preference_tags'] as List?)?.cast<String>() ?? const [];
+    final preferenceNote = person['who_preference_note'] as String?;
+    final dislikeTags = (person['who_dislike_tags'] as List?)?.cast<String>() ?? const [];
+    final dislikeNote = person['who_dislike_note'] as String?;
+    final allergy = person['who_allergy'] as String?;
+    final alcoholOk = person['who_alcohol_ok'] as String? ?? 'unknown';
+    final budgetMin = (person['who_budget_min'] as num?)?.toInt();
+    final budgetMax = (person['who_budget_max'] as num?)?.toInt();
+
+    String alcoholLabel;
+    switch (alcoholOk) {
+      case 'yes':
+        alcoholLabel = '可';
+        break;
+      case 'no':
+        alcoholLabel = '不可';
+        break;
+      default:
+        alcoholLabel = '未確認';
+    }
+    final allergyLabel = allergy == null
+        ? '未入力'
+        : (allergy.isEmpty ? 'なし' : allergy);
+    final budgetLabel = (budgetMin == null && budgetMax == null)
+        ? '未設定'
+        : '¥${budgetMin != null ? currencyFormat.format(budgetMin) : '-'}'
+            '〜¥${budgetMax != null ? currencyFormat.format(budgetMax) : '-'}';
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.cardBackground,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [
+          BoxShadow(color: AppColors.shadowColor, blurRadius: 12, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('相手カルテ',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              TextButton.icon(
+                onPressed: _editKarte,
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: const Text('編集'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _buildStatItem('関係性', relationship ?? '未設定'),
+          const SizedBox(height: 12),
+          _buildKarteTagsRow('好み', preferenceTags, preferenceNote),
+          const SizedBox(height: 12),
+          _buildKarteTagsRow('苦手', dislikeTags, dislikeNote),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(child: _buildStatItem('アレルギー', allergyLabel)),
+              Expanded(child: _buildStatItem('お酒', alcoholLabel)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _buildStatItem('予算帯', budgetLabel),
         ],
       ),
     );
@@ -366,6 +554,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                   child: ListView(
                     children: [
                       _buildStatsCard(),
+                      const SizedBox(height: 8),
+                      _buildKarteCard(),
                       const SizedBox(height: 8),
                       if (_presents.isEmpty)
                         const Padding(
