@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 /// 各タブの見出し上部に表示する装飾レース帯。
-/// assets/images/lace.webpは単色(黒)の線画として作ってあり、ColorFiltered
-/// で現在のテーマカラーに着色して表示する(テーマ変更に追従させるため。
-/// 着色しないと黒のまま出てしまう)。
+/// assets/images/lace.webpは単色(黒)の塗りつぶし柄として作ってあり、
+/// ColorFilteredで現在のテーマカラーに着色して表示する(テーマ変更に
+/// 追従させるため。着色しないと黒のまま出てしまう)。塗りつぶし柄は
+/// ほぼ不透明なため、alphaを上げすぎるとテーマカラーより濃く・黒に
+/// 近く見えてしまう。淡いテーマカラーの装飾に留めるため0.6程度にする。
 /// 1つの柄(アーチ状モチーフ)が画像の端から端まで隙間なく収まっており、
 /// 横に繰り返しても柄がつながるように作られているため、
 /// ImageRepeat.repeatXで横一面にループ表示する(縦横の比率は
@@ -11,13 +13,13 @@ import 'package:flutter/material.dart';
 class LaceBand extends StatelessWidget {
   final double height;
 
-  const LaceBand({super.key, this.height = 64});
+  const LaceBand({super.key, this.height = 48});
 
   @override
   Widget build(BuildContext context) {
     return ColorFiltered(
       colorFilter: ColorFilter.mode(
-        Theme.of(context).primaryColor.withValues(alpha: 0.9),
+        Theme.of(context).primaryColor.withValues(alpha: 0.6),
         BlendMode.srcIn,
       ),
       child: Container(
