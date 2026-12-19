@@ -58,32 +58,47 @@ class _DateEventBannerState extends State<DateEventBanner> {
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     final event = widget.events[_index.clamp(0, widget.events.length - 1)];
 
-    // 本体(ResponsiveWidthBox)と同じグレーを背景に敷く。これが無いと、
-    // イベントが無い間は高さ0で見えないのに対し、イベントがある間だけ
-    // 白一色の帯が画面幅いっぱいに現れ、下の「固定幅カード+グレー側帯」の
-    // レイアウトと整合しない(固定幅ではなく全画面の帯に見える)ため。
+    // 中央(固定幅カードと同じ760px)は白、デスクトップ幅で生じる左右の
+    // 側帯だけグレーにする(Header/LaceBandと同じ見せ方に揃えるため。
+    // 以前は帯全体を一律グレーにしていたが、ロゴ・レースの白と地続きに
+    // 見えず背景が途切れて見えてしまっていた)。
     return Container(
       width: double.infinity,
-      height: 28,
-      color: AppColors.greyLight,
+      height: 20,
+      color: Colors.white,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final sidePadding =
-              ((constraints.maxWidth - 760) / 2).clamp(0.0, double.infinity) + 16;
-          return GestureDetector(
-            onTap: event.onTap,
-            behavior: HitTestBehavior.opaque,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: sidePadding),
-              child: Center(
-                child: reduceMotion
-                    ? _buildLabel(event)
-                    : AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 250),
-                        child: _buildLabel(event, key: ValueKey(event.label)),
-                      ),
+          final sideWidth =
+              ((constraints.maxWidth - 760) / 2).clamp(0.0, double.infinity);
+          return Stack(
+            children: [
+              if (sideWidth > 0)
+                Row(
+                  children: [
+                    Container(width: sideWidth, color: AppColors.greyLight),
+                    const Spacer(),
+                    Container(width: sideWidth, color: AppColors.greyLight),
+                  ],
+                ),
+              Positioned.fill(
+                child: GestureDetector(
+                  onTap: event.onTap,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: sideWidth + 16),
+                    child: Center(
+                      child: reduceMotion
+                          ? _buildLabel(event)
+                          : AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 250),
+                              child:
+                                  _buildLabel(event, key: ValueKey(event.label)),
+                            ),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           );
         },
       ),
