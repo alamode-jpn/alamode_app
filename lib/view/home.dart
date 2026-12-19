@@ -220,10 +220,10 @@ class _HomeScreenState extends State<HomeScreen>
 
     return Scaffold(
       appBar: AppBar(
-        // toolbarHeight自体をレース(28px)+間隔(28px)+タブ行(32px)の
+        // toolbarHeight自体をレース(64px)+間隔(28px)+タブ行(32px)の
         // 合計に合わせ、flexibleSpaceとして中身を敷くことで、他タブと
         // 同じく隙間なく詰める。
-        toolbarHeight: 88.0,
+        toolbarHeight: 124.0,
         flexibleSpace: _buildTabBarWithArrow(context),
       ),
       body: Column(
@@ -252,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const LaceBand(height: 28),
+        const LaceBand(height: 64),
         const SizedBox(height: 28),
         _buildTabRow(context),
       ],

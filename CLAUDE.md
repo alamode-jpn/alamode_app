@@ -156,9 +156,16 @@ lib/
                              # 統合・誕生日リマインダー計算）
   widgets/
     header.dart     # ヘッダー（PinyonScriptで "a la mode"）
+    lace_band.dart  # Home/Memo/Favorite/Settingの見出し上部に表示する装飾レース帯
     person_icon.dart        # PersonIconService(アイコンのローカル保存)・PersonAvatar・
                              # PersonIconPickerDialog
 ```
+
+## レース帯（LaceBand、`lib/widgets/lace_band.dart`）
+- Home/Memo/Favorite/Settingの各タブのAppBar上部に表示する装飾画像帯。`assets/images/lace.webp`は単色（黒）の線画で、`LaceBand`が`ColorFiltered`（`ColorFilter.mode(テーマ色.withValues(alpha: 0.55), BlendMode.srcIn)`）で現在のテーマカラーに着色して表示する（テーマ変更に追従させるため。着色しないと黒のまま出る）。
+- 元データは1456×800pxのオーナメント調モチーフ（単一絵柄で、横に繰り返すタイルではない）だが、そのままFlutterの`Image.asset`に表示高さ(64px)まで実行時に縮小させると、Skiaの縮小処理で細い線が点々に潰れて判読不能になる（12倍以上の縮小のため）。そのため`assets/images/lace.webp`自体をPillowで事前に高品質リサイズ（表示高さの3倍=192px、Lanczos法）してから保存しており、実行時の縮小倍率を小さく抑えることで線の判読性を確保している。**この画像を差し替える際は、必ず元データを表示高さの2〜3倍程度に事前縮小してからwebp化すること**（実行時縮小に任せると同じ問題が再発する）。
+- `LaceBand(height: ...)`は単一画像を`BoxFit.contain`で中央表示する（横に引き伸ばさない）。デフォルト・全呼び出し箇所とも`height: 64`（元の仕様の24〜40pxでは今回のモチーフは細部が潰れるため、ユーザー承認のうえ64pxに変更）。
+- Home/Memo/Favorite/Settingの各AppBarは、レース帯と見出しの間に正確な余白（28px）を確保するため、AppBarの`title:`/`actions:`（全体を`toolbarHeight`の中央に配置してしまい、帯と見出しの間隔を個別指定できない）を使わず、`flexibleSpace`内に`Column([LaceBand(height: 64), SizedBox(height: 28), Expanded(見出し行)])`を直接組み、`toolbarHeight`をレース高さ+28+見出し行の高さの合計に設定している（Home: 124.0=64+28+32、Memo/Favorite/Setting: 132.0=64+28+40）。見出しの`Text`はAppBarの`title`スロットを経由しないため、スタイルは`Theme.of(context).appBarTheme.titleTextStyle?.copyWith(...)`を明示的に指定する必要がある（同様にアクションの`IconButton`も`color: AppColors.blackDark`を明示）。
 
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。

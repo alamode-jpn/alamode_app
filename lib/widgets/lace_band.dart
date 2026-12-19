@@ -1,31 +1,30 @@
 import 'package:flutter/material.dart';
 
 /// 各タブの見出し上部に表示する装飾レース帯。
-/// assets/images/lace.webpは単色(黒)の線画として作ってあり、ColorFilteredで
-/// 現在のテーマカラーに着色して表示する(テーマ変更に追従させるため)。
-/// 画像自体が表示幅(最大760px)の2倍以上あるため、どのビューポート幅でも
-/// 継ぎ目が目立たない前提で作ってあるが、念のためrepeatXのままにしてある。
+/// assets/images/lace.webpは単色(黒)の線画(1456x800)として作ってあり、
+/// ColorFilteredで現在のテーマカラーに着色して表示する(テーマ変更に追従
+/// させるため。着色しないと黒のまま出てしまう)。
+/// 単一のモチーフ画像であり横に繰り返すタイルではないため、BoxFit.contain
+/// で中央に1つだけ表示し、元の比率のまま縦横に引き伸ばさない。
 class LaceBand extends StatelessWidget {
   final double height;
 
-  const LaceBand({super.key, this.height = 28});
+  const LaceBand({super.key, this.height = 64});
 
   @override
   Widget build(BuildContext context) {
-    return ColorFiltered(
-      colorFilter: ColorFilter.mode(
-        Theme.of(context).primaryColor.withValues(alpha: 0.55),
-        BlendMode.srcIn,
-      ),
-      child: Container(
-        height: height,
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('assets/images/lace.webp'),
-            repeat: ImageRepeat.repeatX,
-            fit: BoxFit.fitHeight,
-          ),
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          Theme.of(context).primaryColor.withValues(alpha: 0.55),
+          BlendMode.srcIn,
+        ),
+        child: Image.asset(
+          'assets/images/lace.webp',
+          height: height,
+          fit: BoxFit.contain,
         ),
       ),
     );
