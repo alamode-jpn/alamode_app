@@ -23,13 +23,10 @@ class ResponsiveWidthBox extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: maxWidth),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(color: AppColors.shadowColor, blurRadius: 16),
-              ],
-            ),
+          // 影(boxShadow)は使わない。ぼかしが上端にもにじみ、ヘッダー直下の
+          // 日付帯やレース帯の白地にグレーの帯として透けて見えてしまうため。
+          child: ColoredBox(
+            color: Colors.white,
             child: child,
           ),
         ),

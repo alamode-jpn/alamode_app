@@ -5,7 +5,7 @@ class Header extends StatelessWidget implements PreferredSizeWidget {
   const Header({super.key});
 
   @override
-  Size get preferredSize => const Size.fromHeight(52);
+  Size get preferredSize => const Size.fromHeight(46);
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +18,7 @@ class Header extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
-      toolbarHeight: 52,
+      toolbarHeight: 46,
       flexibleSpace: LayoutBuilder(
         builder: (context, constraints) {
           final sideWidth = (constraints.maxWidth - 760) / 2;
@@ -36,8 +36,10 @@ class Header extends StatelessWidget implements PreferredSizeWidget {
         valueListenable: themeNotifier,
         builder: (context, themeIndex, _) {
           final key = appThemes[themeIndex]['key'] as String;
+          // 下の日付帯・レース帯との余白を詰めるため、上下非対称にする
+          // (上は画面上端からのクリアランス確保、下はできるだけ詰める)。
           return Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.only(top: 10, bottom: 2),
             child: Image.asset(
               'assets/images/logo/$key.webp',
               height: 32,

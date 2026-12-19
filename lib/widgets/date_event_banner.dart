@@ -64,7 +64,7 @@ class _DateEventBannerState extends State<DateEventBanner> {
     // 見えず背景が途切れて見えてしまっていた)。
     return Container(
       width: double.infinity,
-      height: 20,
+      height: 18,
       color: Colors.white,
       child: LayoutBuilder(
         builder: (context, constraints) {
