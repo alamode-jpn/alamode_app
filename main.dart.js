@@ -66251,7 +66251,7 @@ $3(a,b,c){return new A.as(B.Wn,A.Yn("assets/images/logo/"+A.aX(B.j5[b].h(0,"key"
 $S:255}
 A.Z4.prototype={
 K(a){var s=null
-return new A.Ua(new A.zv(A.z(a).dx.bs(0.55),B.Q1,s,B.T9),A.a2(s,s,B.h,s,s,B.QD,s,64,s,s,s,s,1/0),s)}}
+return new A.Ua(new A.zv(A.z(a).dx.bs(0.9),B.Q1,s,B.T9),A.a2(s,s,B.h,s,s,B.QD,s,64,s,s,s,s,1/0),s)}}
 A.he.prototype={}
 A.aA6.prototype={
 $2(a,b){return new A.b7(a,A.cD(b),t.aM)},
