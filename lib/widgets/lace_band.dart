@@ -17,7 +17,7 @@ class LaceBand extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColorFiltered(
       colorFilter: ColorFilter.mode(
-        Theme.of(context).primaryColor.withValues(alpha: 0.55),
+        Theme.of(context).primaryColor.withValues(alpha: 0.9),
         BlendMode.srcIn,
       ),
       child: Container(
