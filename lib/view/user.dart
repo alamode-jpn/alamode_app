@@ -479,14 +479,14 @@ class _UserScreenState extends State<UserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 70.0,
+        toolbarHeight: 68.0,
         automaticallyImplyLeading: false,
         // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
         // PresentList.buildの同様の実装を参照)。
         flexibleSpace: Column(
           children: [
             const LaceBand(height: 40),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

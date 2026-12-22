@@ -1652,7 +1652,7 @@ class _PresentListState extends State<PresentList> {
 
   Widget _buildTypeToggle() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
       child: CommonWidgets.buildTypeToggle(
         context: context,
         isFirstSelected: _showSentPresents,
@@ -2407,15 +2407,15 @@ class _PresentListState extends State<PresentList> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 70.0,
+        toolbarHeight: 68.0,
         automaticallyImplyLeading: false,
-        // レース帯(見出しとは重ねない。下に24〜32pxの間隔を空ける)と
-        // 見出し行を縦に並べて自前で描画する。titleやactionsに任せると
-        // toolbarHeight全体の中央に配置されてしまい間隔を制御できないため。
+        // レース帯と見出し行を縦に並べて自前で描画する。titleやactionsに
+        // 任せるとtoolbarHeight全体の中央に配置されてしまい間隔を
+        // 制御できないため。
         flexibleSpace: Column(
           children: [
             const LaceBand(height: 40),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

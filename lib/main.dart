@@ -12,7 +12,6 @@ import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/view/user.dart';
 import 'package:alamode_app/widgets/header.dart';
 import 'package:alamode_app/widgets/responsive_width.dart';
-import 'package:alamode_app/widgets/date_event_banner.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/services/date_event_service.dart';
 import 'package:alamode_app/view/person_detail.dart';
@@ -32,6 +31,11 @@ final ValueNotifier<int> themeNotifier = ValueNotifier<int>(0);
 // 即座に反映するための共有状態（themeNotifierと同じ仕組み）。
 final ValueNotifier<bool> dateEventBannerEnabledNotifier =
     ValueNotifier<bool>(true);
+// LaceBand(各タブのレース帯)に重ねて表示する日付イベント一覧の共有状態。
+// レース帯は4つの画面それぞれが個別に生成するため、MainApp側で計算した
+// 結果をpropsで渡すのではなく、themeNotifier等と同じ仕組みで共有する。
+final ValueNotifier<List<DateEvent>> dateEventsNotifier =
+    ValueNotifier<List<DateEvent>>([]);
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 final globalNavigatorKey = GlobalKey<NavigatorState>();
 final appLogger = Logger('App');
@@ -597,7 +601,6 @@ class MainApp extends StatefulWidget {
 
 class _MainAppState extends State<MainApp> {
   int _selectedIndex = 2;
-  List<DateEvent> _dateEvents = [];
 
   @override
   void initState() {
@@ -642,7 +645,7 @@ class _MainAppState extends State<MainApp> {
           );
         },
       );
-      if (mounted) setState(() => _dateEvents = events);
+      if (mounted) dateEventsNotifier.value = events;
     } catch (_) {
       // 失敗してもアプリ自体は通常通り使えるようにする。
     }
@@ -652,19 +655,9 @@ class _MainAppState extends State<MainApp> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const Header(),
-      body: Column(
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: dateEventBannerEnabledNotifier,
-            builder: (context, enabled, _) => enabled
-                ? DateEventBanner(events: _dateEvents)
-                : const SizedBox.shrink(),
-          ),
-          Expanded(
-            child: ResponsiveWidthBox(child: _getSelectedScreen(_selectedIndex)),
-          ),
-        ],
-      ),
+      // 日付イベントは各タブのレース帯(LaceBand)に重ねて表示するため、
+      // ここでは専用の行を設けない(dateEventsNotifier経由で共有)。
+      body: ResponsiveWidthBox(child: _getSelectedScreen(_selectedIndex)),
       bottomNavigationBar: Container(
         // デスクトップ幅では、バー自体は画面全幅のまま(白背景)にし、上辺に
         // 細い罫線を1本だけ引く(影を付けると、固定幅760pxのカード+グレー
