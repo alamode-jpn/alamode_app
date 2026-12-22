@@ -512,9 +512,10 @@ class _UserScreenState extends State<UserScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
-            // スクロールすると先頭のカードが見出しのすぐ下まで迫って見える
-            // (「見出しが被って見える」との指摘)ため、上だけ少し広めに取る。
-            padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+            // 見出し↔カードの余白は、カード自身の内側上余白(20px、
+            // 「お菓子を贈った人・貰った人一覧」の上)と同じくらいの
+            // 見た目になるよう揃えた。
+            padding: const EdgeInsets.all(20),
             child: Column(
               children: [
                 _buildPersonListSection(),
