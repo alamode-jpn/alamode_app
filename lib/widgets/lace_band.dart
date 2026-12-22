@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 class LaceBand extends StatelessWidget {
   final double height;
 
-  const LaceBand({super.key, this.height = 48});
+  const LaceBand({super.key, this.height = 40});
 
   @override
   Widget build(BuildContext context) {
