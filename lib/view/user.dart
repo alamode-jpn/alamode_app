@@ -481,6 +481,10 @@ class _UserScreenState extends State<UserScreen> {
       appBar: AppBar(
         toolbarHeight: 68.0,
         automaticallyImplyLeading: false,
+        // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
+        // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
+        scrolledUnderElevation: 3,
+        shadowColor: AppColors.shadowColor,
         // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
         // PresentList.buildの同様の実装を参照)。
         flexibleSpace: Column(
@@ -508,7 +512,9 @@ class _UserScreenState extends State<UserScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.all(20.0),
+            // スクロールすると先頭のカードが見出しのすぐ下まで迫って見える
+            // (「見出しが被って見える」との指摘)ため、上だけ少し広めに取る。
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
             child: Column(
               children: [
                 _buildPersonListSection(),

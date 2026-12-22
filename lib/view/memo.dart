@@ -1652,7 +1652,7 @@ class _PresentListState extends State<PresentList> {
 
   Widget _buildTypeToggle() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: CommonWidgets.buildTypeToggle(
         context: context,
         isFirstSelected: _showSentPresents,
@@ -2409,6 +2409,10 @@ class _PresentListState extends State<PresentList> {
       appBar: AppBar(
         toolbarHeight: 68.0,
         automaticallyImplyLeading: false,
+        // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
+        // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
+        scrolledUnderElevation: 3,
+        shadowColor: AppColors.shadowColor,
         // レース帯と見出し行を縦に並べて自前で描画する。titleやactionsに
         // 任せるとtoolbarHeight全体の中央に配置されてしまい間隔を
         // 制御できないため。

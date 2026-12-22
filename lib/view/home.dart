@@ -224,6 +224,10 @@ class _HomeScreenState extends State<HomeScreen>
         // 合計に合わせ、flexibleSpaceとして中身を敷くことで、他タブと
         // 同じく隙間なく詰める。
         toolbarHeight: 76.0,
+        // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
+        // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
+        scrolledUnderElevation: 3,
+        shadowColor: AppColors.shadowColor,
         flexibleSpace: _buildTabBarWithArrow(context),
       ),
       body: Column(

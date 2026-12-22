@@ -570,6 +570,8 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
       appBar: AppBar(
         toolbarHeight: 68.0,
         automaticallyImplyLeading: false,
+        scrolledUnderElevation: 3,
+        shadowColor: AppColors.shadowColor,
         // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
         // PresentList.buildの同様の実装を参照)。
         flexibleSpace: Column(
