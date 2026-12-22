@@ -2412,8 +2412,8 @@ class _PresentListState extends State<PresentList> {
         automaticallyImplyLeading: false,
         // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
         // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
-        scrolledUnderElevation: 3,
-        shadowColor: AppColors.shadowColor,
+        scrolledUnderElevation: 6,
+        shadowColor: AppColors.headerScrollShadowColor,
         // レース帯と見出し行を縦に並べて自前で描画する。titleやactionsに
         // 任せるとtoolbarHeight全体の中央に配置されてしまい間隔を
         // 制御できないため。

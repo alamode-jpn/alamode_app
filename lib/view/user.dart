@@ -76,7 +76,7 @@ class _UserScreenState extends State<UserScreen> {
   Widget _buildNotificationSection() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
         color: AppColors.cardBackground,
         borderRadius: BorderRadius.circular(16),
@@ -87,7 +87,7 @@ class _UserScreenState extends State<UserScreen> {
       child: Column(
         children: [
           SwitchListTile(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(vertical: 6),
             title: const Text('賞味期限のお知らせ',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             subtitle: const Text(
@@ -99,7 +99,7 @@ class _UserScreenState extends State<UserScreen> {
           ),
           const Divider(height: 1),
           SwitchListTile(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(vertical: 6),
             title: const Text('お返しのリマインド',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             subtitle: const Text(
@@ -111,7 +111,7 @@ class _UserScreenState extends State<UserScreen> {
           ),
           const Divider(height: 1),
           SwitchListTile(
-            contentPadding: EdgeInsets.zero,
+            contentPadding: const EdgeInsets.symmetric(vertical: 6),
             title: const Text('日付イベントの表示',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             subtitle: const Text(
@@ -483,8 +483,8 @@ class _UserScreenState extends State<UserScreen> {
         automaticallyImplyLeading: false,
         // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
         // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
-        scrolledUnderElevation: 3,
-        shadowColor: AppColors.shadowColor,
+        scrolledUnderElevation: 6,
+        shadowColor: AppColors.headerScrollShadowColor,
         // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
         // PresentList.buildの同様の実装を参照)。
         flexibleSpace: Column(
@@ -521,9 +521,9 @@ class _UserScreenState extends State<UserScreen> {
                 _buildPersonListSection(),
                 const SizedBox(height: 32),
                 _buildAuthSection(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 _buildNotificationSection(),
-                const SizedBox(height: 16),
+                const SizedBox(height: 24),
                 _buildSettingsSection(),
               ],
             ),

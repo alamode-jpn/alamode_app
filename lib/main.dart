@@ -57,6 +57,10 @@ class AppColors {
   static const Color dialogBackground = Color(0xFFFAFAFA);
   static const Color cardBackground = Colors.white;
   static const Color shadowColor = Color(0x1A000000);
+  // 各画面のAppBar(レース帯+見出し)専用。スクロール時に出す境目の影は、
+  // どんな本文が隣接していても「ここまでがヘッダー」と分かるよう、
+  // カードの影(shadowColor)よりはっきり濃いめにしている。
+  static const Color headerScrollShadowColor = Color(0x40000000);
   static const Color warmWhite = Colors.white; // 背景付きロゴ等と馴染むよう真っ白に統一
 }
 

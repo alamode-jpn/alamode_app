@@ -226,8 +226,8 @@ class _HomeScreenState extends State<HomeScreen>
         toolbarHeight: 76.0,
         // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
         // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
-        scrolledUnderElevation: 3,
-        shadowColor: AppColors.shadowColor,
+        scrolledUnderElevation: 6,
+        shadowColor: AppColors.headerScrollShadowColor,
         flexibleSpace: _buildTabBarWithArrow(context),
       ),
       body: Column(
