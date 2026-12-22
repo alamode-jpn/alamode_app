@@ -568,14 +568,14 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 96.0,
+        toolbarHeight: 82.0,
         automaticallyImplyLeading: false,
         // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
         // PresentList.buildの同様の実装を参照)。
         flexibleSpace: Column(
           children: [
             const LaceBand(height: 48),
-            const SizedBox(height: 28),
+            const SizedBox(height: 10),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

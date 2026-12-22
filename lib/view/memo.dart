@@ -2407,7 +2407,7 @@ class _PresentListState extends State<PresentList> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 96.0,
+        toolbarHeight: 82.0,
         automaticallyImplyLeading: false,
         // レース帯(見出しとは重ねない。下に24〜32pxの間隔を空ける)と
         // 見出し行を縦に並べて自前で描画する。titleやactionsに任せると
@@ -2415,7 +2415,7 @@ class _PresentListState extends State<PresentList> {
         flexibleSpace: Column(
           children: [
             const LaceBand(height: 48),
-            const SizedBox(height: 28),
+            const SizedBox(height: 10),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
