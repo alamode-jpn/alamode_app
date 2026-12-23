@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:alamode_app/services/person_service.dart';
 import 'package:alamode_app/view/memo.dart';
 
@@ -85,6 +86,12 @@ Future<List<DateEvent>> _personalEvents(
   final today = _today();
   final windowEnd = today.add(const Duration(days: 30));
   final events = <DateEvent>[];
+  // 賞味期限のお知らせをオフにしている場合、一覧バナー・カード表示と
+  // 同様にヘッダーの日付イベントにも賞味期限を出さないようにする
+  // (オフにしたのに見え方が揃っていないという不統一を解消するため)。
+  final expiryNotifEnabled =
+      (await SharedPreferences.getInstance()).getBool('expiry_notification_enabled') ??
+          false;
 
   try {
     final birthdays = await PersonService.instance.getUpcomingBirthdays(withinDays: 30);
@@ -127,7 +134,7 @@ Future<List<DateEvent>> _personalEvents(
       }
 
       // 賞味期限の見守り(食べ終わった記録は除く)。
-      if (p['present_eaten'] != true) {
+      if (expiryNotifEnabled && p['present_eaten'] != true) {
         final bestBeforeStr = p['present_best_before'] as String?;
         final bestBefore = bestBeforeStr == null ? null : DateTime.tryParse(bestBeforeStr);
         if (bestBefore != null) {

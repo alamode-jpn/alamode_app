@@ -211,6 +211,15 @@ lib/
 - `person_management.dart`・`person_detail.dart`・`person_karte_edit_screen.dart`・`user.dart`の一部画面は元々`body`が`ResponsiveWidthBox`で囲われておらず、デスクトップでは本文も画面全幅に広がっていたため、あわせて`ResponsiveWidthBox`で囲んだ（「アプリについて」画面はセンター寄せの演出済み画面のためAppBarのみ修正し、本文は据え置き）。
 - ログイン画面(`auth.dart`)の`TabBar`（ログイン/新規登録）もAppBarの`bottom:`に直接置くと画面全幅に広がっていたため、`PreferredSize`+`Center`+`ConstrainedBox(maxWidth:760)`で包み、カラム幅に揃えた。
 
+## その他の細かい修正(2026-12-23)
+- **名前検索ダイアログ**(`ItemSearchDialog`、`lib/view/memo.dart`): 「お菓子の名前」「ブランド・会社名」欄の検索アイコンから開くと、検索欄が毎回空の状態で開いていた。名称欄に既に入力済みの文字列がある場合は`initialQuery`として渡し、ダイアログの検索欄に引き継いだ上で自動的に検索を実行するようにした(`_showSearchDialog`で現在の欄のテキストを読み取って渡す)。検索結果のサムネイルは元々`item_imageurl1`があれば実画像(`Image.network`、失敗時はプレースホルダーアイコンへのフォールバック付き)を表示する実装が既にあったため変更不要だった。
+- **メモ欄の残り文字数**: 入力ごとの更新自体は`_controllers['present_memo']`にリスナー(`_updateRemainingChars`)が既に付いておりライブ更新されていたが、既存記録を編集で開いた際の初期表示が常に「残り200文字」固定のままになっていた(`_remainingChars`が`_initializeForm()`でメモ本文の既存文字数を元に再計算されていなかったため)。`_initializeForm()`末尾で`_remainingChars`をメモ欄の初期テキスト長から計算し直すよう修正。
+- **商品詳細の「このお菓子を記録する」ボタン**(`lib/view/home.dart`の`ItemDetailScreen._buildContentSection`): 商品名の直下(価格の下)に追加。タップすると`PresentFormWidget`の新規作成フォームへ、商品名・ブランド名・カテゴリー・金額(税込)・画像を引き継いで遷移する。既存記録の編集(`initialPresent`)とは別の新しい`prefillFromItem`パラメータ(item_*キーの商品データ)を`PresentFormWidget`に追加し、新規作成のまま(削除ボタンは出ない・保存はinsert)で初期値だけ反映する設計にした。
+- **絞り込みチップの選択状態**(`HomeFilterDialog`のカテゴリーチップ、`lib/view/home.dart`): 選択時の塗りが白地+テーマ色の枠のみで、未選択の淡いグレーとの対比がやや弱かったため、選択時の塗りを「テーマ色の不透明度12%」(`Theme.of(context).primaryColor.withValues(alpha: 0.12)`)に変更。枠線は従来通りテーマ色のまま。
+- **同じブランドの小カード**: 商品詳細画面下部の「同じブランドの商品」カルーセルのカード幅を80px→120pxに拡大(商品名は既に`maxLines: 2`で2行までの実装だったため変更不要)。
+- **絞り込み・並び替えアイコンボタンのタップ領域**(`lib/view/home.dart`の`_buildFilterAndSortRow`): 40×40pxで意図せずタップ領域が小さくなっていたのを48×48pxに拡大し、アイコンの下に11pxの「絞り込み」「並び替え」ラベルを併記した(`PopupMenuButton.icon`にColumn(アイコン+ラベル)を渡す形で実装)。検索欄・ゴミ箱アイコンの`IconButton`はもともと明示的な`constraints`指定が無く、デフォルトの最小タップ領域(48×48px)が確保されていたため変更不要だった。
+- **賞味期限お知らせオフ時の表示統一**: 設定の「賞味期限のお知らせ」をオフにした場合、Memo一覧上部のバナー(`_PresentListState`内、`_expiryNotifEnabled`で既にガード済み)は非表示になっていたが、①Memoカード上の残り日数バッジ(`_buildExpiryBadge`)と②ヘッダーの日付イベント帯(`lib/services/date_event_service.dart`の`_personalEvents`が生成する「〇〇の賞味期限」イベント)はこの設定を見ておらず、オフにしても表示され続ける不統一があった。両方に`_expiryNotifEnabled`(date_event_service.dart側は`SharedPreferences`から直接`expiry_notification_enabled`を読む)のガードを追加し、3箇所とも設定に連動するよう統一した。
+
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。
 - Memoの保存時は`AuthService.getOrCreateWho(uid, name)`が「同じuser_id×同じwho_name」の完全一致でwhoを検索し、無ければ新規作成する。**表記ゆれ（例:「田中さん」と「たなかさん」）は別人として別のwho_idが作られる**。これを解消するのが人物管理画面の「統合」機能（`PersonService.merge`）：統合元のwho_idが付いた`event`を全て統合先のwho_idへ付け替えてから、統合元の`who`行を削除する。

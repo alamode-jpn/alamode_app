@@ -837,26 +837,53 @@ class _ItemListState extends State<ItemList>
           Row(
             children: [
               SizedBox(
-                width: 40,
-                height: 40,
-                child: IconButton(
-                  icon: const Icon(
-                    Icons.filter_list_alt,
-                    color: AppColors.blackLight,
+                width: 48,
+                height: 48,
+                child: Tooltip(
+                  message: 'フィルタリング',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: _openFilterDialog,
+                    child: const Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.filter_list_alt,
+                          color: AppColors.blackLight,
+                          size: 20,
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          '絞り込み',
+                          style: TextStyle(
+                              fontSize: 11, color: AppColors.blackLight),
+                        ),
+                      ],
+                    ),
                   ),
-                  tooltip: 'フィルタリング',
-                  onPressed: _openFilterDialog,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
                 ),
               ),
               SizedBox(
-                width: 40,
-                height: 40,
+                width: 48,
+                height: 48,
                 child: PopupMenuButton<String>(
-                  icon: const Icon(
-                    Icons.sort,
-                    color: AppColors.blackLight,
+                  icon: const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.sort,
+                        color: AppColors.blackLight,
+                        size: 20,
+                      ),
+                      SizedBox(height: 2),
+                      Text(
+                        '並び替え',
+                        style:
+                            TextStyle(fontSize: 11, color: AppColors.blackLight),
+                      ),
+                    ],
                   ),
                   tooltip: '並び替え',
                   padding: EdgeInsets.zero,
@@ -1789,7 +1816,11 @@ class _HomeFilterDialogState extends State<HomeFilterDialog> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isSelected ? Colors.white : AppColors.greyLight,
+                        color: isSelected
+                            ? Theme.of(context)
+                                .primaryColor
+                                .withValues(alpha: 0.12)
+                            : AppColors.greyLight,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: isSelected
@@ -2693,11 +2724,52 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             const SizedBox(height: 20),
             _buildPriceSection(item, currencyFormat),
             const SizedBox(height: 20),
+            _buildRecordButton(item),
             _buildProductDetails(item),
             _buildExternalLinkButton(item),
             _buildSameBrandProducts(item),
             _buildUpdatedAt(item),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// 商品名・ブランド・カテゴリー・金額・写真をMemoの新規作成フォームへ
+  /// 引き継ぐ(毎回手入力し直さずに済むようにするため)。
+  Widget _buildRecordButton(Map<String, dynamic> item) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => PresentFormWidget(
+                  presentService: PresentManagementService(),
+                  prefillFromItem: {
+                    'item_name': item['item_name'],
+                    '_brandName': item['brand_name'],
+                    'item_category': item['item_category'],
+                    'item_price10percent': item['item_price10percent'],
+                    'item_imageurl1': item['item_imageurl1'],
+                  },
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.edit_note),
+          label: const Text('このお菓子を記録する'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Theme.of(context).primaryColor,
+            side: BorderSide(color: Theme.of(context).primaryColor),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+          ),
         ),
       ),
     );
@@ -3142,7 +3214,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                       );
                     },
                     child: Container(
-                      width: 80,
+                      width: 120,
                       margin: const EdgeInsets.only(right: 12),
                       decoration: BoxDecoration(
                         color: Colors.white,

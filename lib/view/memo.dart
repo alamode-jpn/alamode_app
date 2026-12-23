@@ -2144,6 +2144,10 @@ class _PresentListState extends State<PresentList> {
   // 賞味期限の見守り(機能7): 食べ終わっておらず、賞味期限が入力されている
   // 「貰った」記録に、残り日数を静かに(責める表現を使わず)表示する。
   Widget _buildExpiryBadge(Map<String, dynamic> present) {
+    // 賞味期限のお知らせをオフにしている場合は、一覧バナーと同様にカード上の
+    // 残り日数表示も出さない(オフにしたのに見え方が変わらないという不統一を
+    // 解消するため)。
+    if (!_expiryNotifEnabled) return const SizedBox.shrink();
     if (present['present_type'] != 'received') return const SizedBox.shrink();
     if (present['present_eaten'] == true) return const SizedBox.shrink();
     final bestBeforeStr = present['present_best_before'] as String?;
@@ -3040,12 +3044,19 @@ class PresentFormWidget extends StatefulWidget {
   final Map<String, dynamic>? initialPresent;
   final PresentManagementService presentService;
   final String initialType;
+  // 商品詳細画面の「このお菓子を記録する」ボタンから遷移した際、item_*形式の
+  // 商品データ(item_name/brand_name/item_category/item_price10percent/
+  // item_imageurl1)を渡して新規フォームの初期値として引き継ぐ。
+  // initialPresent(既存記録の編集)とは異なり、これは新規作成のままにする
+  // (削除ボタンを出さない・保存時はinsertになる)ため別パラメータにしている。
+  final Map<String, dynamic>? prefillFromItem;
 
   const PresentFormWidget({
     super.key,
     this.initialPresent,
     required this.presentService,
     this.initialType = 'sent',
+    this.prefillFromItem,
   });
 
   @override
@@ -3518,6 +3529,10 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       }
       _controllers[field] = TextEditingController(text: value);
     }
+    // 編集時、メモ欄の残り文字数が初期表示のまま(200文字固定)になって
+    // しまっていたのを、既に入っている文字数を反映するよう修正。
+    _remainingChars = Constants.memoMaxLength -
+        _controllers['present_memo']!.text.characters.length;
 
     final initialWho = widget.initialPresent?['present_who']?.toString() ?? '';
     _whoFieldController.text = initialWho;
@@ -3556,6 +3571,27 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     }
 
     _controllers['present_memo']!.addListener(_updateRemainingChars);
+
+    // 商品詳細画面の「このお菓子を記録する」ボタンからの新規作成時、
+    // 商品データ(item_*)を名称・ブランド・カテゴリ・金額・写真に引き継ぐ。
+    // 既存記録の編集(initialPresent)とは排他。
+    final prefill = widget.prefillFromItem;
+    if (prefill != null && widget.initialPresent == null) {
+      _controllers['present_name']!.text = prefill['item_name'] ?? '';
+      _controllers['present_brand']!.text = prefill['_brandName'] ?? '';
+      if (prefill['item_price10percent'] != null) {
+        _controllers['present_price']!.text =
+            Utils.formatCurrency(prefill['item_price10percent']);
+      }
+      final itemGenre = prefill['item_category'] as String?;
+      if (itemGenre != null && itemGenre.isNotEmpty) {
+        _selectedGenres = {itemGenre};
+      }
+      final itemImage = prefill['item_imageurl1'] as String?;
+      if (itemImage != null && itemImage.isNotEmpty) {
+        _existingImageUrls = [itemImage];
+      }
+    }
   }
 
   String _formSnapshot() {
@@ -4294,9 +4330,17 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
   }
 
   void _showSearchDialog(SearchType searchType) async {
+    // 名称・ブランドの各欄に既に入力済みの文字列があれば、検索欄にそのまま
+    // 引き継いで開く(毎回ゼロから入力し直さずに済むようにするため)。
+    final fieldKey =
+        searchType == SearchType.name ? 'present_name' : 'present_brand';
+    final initialQuery = _controllers[fieldKey]!.text.trim();
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (context) => ItemSearchDialog(searchType: searchType),
+      builder: (context) => ItemSearchDialog(
+        searchType: searchType,
+        initialQuery: initialQuery,
+      ),
     );
 
     if (result != null) {
@@ -5318,20 +5362,32 @@ class _ThousandsSeparatorInputFormatter extends TextInputFormatter {
 
 class ItemSearchDialog extends StatefulWidget {
   final SearchType searchType;
+  final String initialQuery;
 
-  const ItemSearchDialog({super.key, required this.searchType});
+  const ItemSearchDialog(
+      {super.key, required this.searchType, this.initialQuery = ''});
 
   @override
   _ItemSearchDialogState createState() => _ItemSearchDialogState();
 }
 
 class _ItemSearchDialogState extends State<ItemSearchDialog> {
-  final TextEditingController _searchController = TextEditingController();
+  late final TextEditingController _searchController =
+      TextEditingController(text: widget.initialQuery);
   List<Map<String, dynamic>> _searchResults = [];
   bool _hasSearched = false;
   bool _isLoading = false;
   Timer? _debounce;
   int _searchRequestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery.isNotEmpty) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _performSearch(widget.initialQuery));
+    }
+  }
 
   void _onSearchChanged(String query) {
     _debounce?.cancel();
