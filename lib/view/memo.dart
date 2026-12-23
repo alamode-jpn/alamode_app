@@ -3184,21 +3184,33 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
     // 「贈った」記録を作成/編集している場合のみ警告する(これから贈ろうと
     // している相手への注意のため、「貰った」記録では意味がない)。
     if (_presentType != 'sent') return const [];
-    final whoName = _whoFieldController.text.trim();
-    final presentName = _controllers['present_name']!.text.trim();
-    final brandName = _controllers['present_brand']!.text.trim();
+    // 表記ゆれ(全角/半角・ひらがな/カタカナ・区切り記号・前後の空白等)で
+    // 一致判定を取りこぼさないよう、既存の正規化関数(Utils.normalizeString)
+    // を名前・ブランド・相手の比較すべてに使う(以前は単純な.trim()==だけ
+    // だったため、名前検索ダイアログ経由で選んだ表記と手入力の表記が
+    // 微妙に違うだけで警告が出ない不具合があった)。
+    final whoName = Utils.normalizeString(_whoFieldController.text);
+    final presentName = Utils.normalizeString(_controllers['present_name']!.text);
+    final brandName = Utils.normalizeString(_controllers['present_brand']!.text);
     if (whoName.isEmpty || (presentName.isEmpty && brandName.isEmpty)) {
       return const [];
     }
     final selfId = widget.initialPresent?['present_id'];
     final warnings = <_DuplicateWarning>[];
+    final now = DateTime.now();
+    // 「1年以内」の贈答のみを重複候補とする(大分昔の記録まで毎回警告される
+    // と煩わしいため)。日付が無い記録は対象外。
+    const duplicateWindow = Duration(days: 365);
 
     for (final p in _sentPresents) {
       if (p['present_id'] == selfId) continue;
-      if ((p['present_who'] as String? ?? '').trim() != whoName) continue;
+      if (Utils.normalizeString(p['present_who'] as String? ?? '') != whoName) {
+        continue;
+      }
       final date = DateTime.tryParse(p['present_date'] as String? ?? '');
-      final pName = (p['present_name'] as String? ?? '').trim();
-      final pBrand = (p['present_brand'] as String? ?? '').trim();
+      if (date == null || now.difference(date) > duplicateWindow) continue;
+      final pName = Utils.normalizeString(p['present_name'] as String? ?? '');
+      final pBrand = Utils.normalizeString(p['present_brand'] as String? ?? '');
       if (presentName.isNotEmpty && pName == presentName) {
         warnings.add(_DuplicateWarning(
           isStrong: true,

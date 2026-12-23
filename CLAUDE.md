@@ -201,6 +201,10 @@ lib/
 - トースト表示前に前のトーストを即時消去する処理は、全箇所`messenger.clearSnackBars()`ではなく`messenger.hideCurrentSnackBar()`に統一した（`clearSnackBars()`は本来「表示中+待機中の全件」をまとめて消す用途で、`main.dart`の画面遷移時クリア（`_HistoryObserver`）のように単独で呼ぶ分には問題ないが、`showSnackBar()`の直前で呼ぶパターンは上記のaction問題とは別に紛らわしいため避けた）。共通ヘルパー`memo.dart`の`Utils.showSnackBar(context, message, {duration})`に`duration`引数を追加し、memo.dart内の素朴な`ScaffoldMessenger.of(context).showSnackBar(...)`呼び出しは全てこちらに統一した。`main.dart`の全画面共通ヘルパー`AppSnackBar.success`/`.error`も同様に修正済み。
 - トーストの表示位置は、Memoタブの+ボタン(FloatingActionButton、既定で下端から16px・高さ56px)に重ならないよう、`main.dart`の`_snackBarTheme`の`insetPadding`を`EdgeInsets.fromLTRB(16,12,16,88)`に変更した（下側だけ88px確保し、+ボタンの上端(画面下端から72px)より16px以上上に浮くようにしている）。FABが無い画面でもトーストが下部ナビのすぐ上に収まるだけで害はない。
 
+## 保存前の重複警告ロジック修正（2026-12-23）
+- Memoの保存前フォーム内バナー(`memo.dart`の`_computeDuplicateWarnings`、「贈った」記録のみ対象)は、以前は相手名・商品名・ブランド名を単純な`.trim()`の完全一致で比較していたため、名前検索ダイアログ経由で選んだ表記と手入力の表記が全角/半角・ひらがな/カタカナ・区切り記号・空白などでわずかに異なるだけで一致判定を取りこぼし、警告が出ないことがあった。既存の正規化関数`Utils.normalizeString`（ひらがな→カタカナ変換・小文字化・区切り記号や空白の除去。元々はブランド名表記ゆれ統合機能で使用）を相手名・商品名・ブランド名すべての比較に使うよう変更し、表記ゆれに強くした。
+- あわせて、仕様で明示された「1年以内」の条件が未実装だった（以前はどれだけ古い記録でも対象になっていた）ため、`DateTime.now().difference(date) > Duration(days: 365)`の記録は重複候補から除外するようにした。Playwrightで「同名・同ブランド・同じ相手」かつ日付が1年以内の場合は警告バナーが出て、1年より古い場合は出ないことを確認済み。
+
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。
 - Memoの保存時は`AuthService.getOrCreateWho(uid, name)`が「同じuser_id×同じwho_name」の完全一致でwhoを検索し、無ければ新規作成する。**表記ゆれ（例:「田中さん」と「たなかさん」）は別人として別のwho_idが作られる**。これを解消するのが人物管理画面の「統合」機能（`PersonService.merge`）：統合元のwho_idが付いた`event`を全て統合先のwho_idへ付け替えてから、統合元の`who`行を削除する。
