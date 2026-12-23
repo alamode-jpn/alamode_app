@@ -445,7 +445,11 @@ class MyApp extends StatelessWidget {
         side: BorderSide(color: primaryColor, width: 1),
       ),
       elevation: 1,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      // 下側だけ大きめに確保する。Memoタブの+ボタン(FloatingActionButton)は
+      // 既定で下端から16px・高さ56pxのため、その上端(画面下端から72px)より
+      // 16px以上上に来るよう88pxにしている(「+ボタンに重ねない」との指摘)。
+      // FABが無い画面でもトーストが下部ナビのすぐ上に収まるだけで害はない。
+      insetPadding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
       // デスクトップ等の広い画面でトーストが画面幅いっぱいに広がらないよう、
       // 本体を収めているResponsiveWidthBoxと同じ760pxを上限にする。
       // 画面が760pxより狭い（通常のスマホ幅）場合は自動的に画面幅に収まる。
@@ -536,7 +540,11 @@ class AppSnackBar {
     // その後ろに列を作ってしまい(前のものが消えるまで表示されない)、連続操作時に
     // トーストがいつまでも消えないように見えてしまう。新しいトーストを出す前に
     // 必ず前のものを即時消去する。
-    messenger.clearSnackBars();
+    // (注意: clearSnackBars()を直後のshowSnackBar()と同じフレームで呼ぶと、
+    // 新しいSnackBarの表示アニメーションが完了扱いにならず、duration経過後の
+    // 自動消去タイマーが一度も動かずトーストが消えなくなる不具合があったため、
+    // 「現在表示中の1件だけを閉じる」hideCurrentSnackBar()を使う。)
+    messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
       SnackBar(
         content: Text(

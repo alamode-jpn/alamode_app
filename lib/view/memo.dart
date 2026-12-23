@@ -68,14 +68,22 @@ class Utils {
         length, (_) => chars.codeUnitAt(random.nextInt(chars.length))));
   }
 
-  static void showSnackBar(BuildContext context, String message) {
+  static void showSnackBar(BuildContext context, String message,
+      {Duration? duration}) {
     final messenger = ScaffoldMessenger.of(context);
     // 前のトーストが表示中/表示待ちのまま残っていると、既定では新しいトーストが
     // その後ろに列を作ってしまい、トーストがいつまでも消えないように見えて
     // しまうため、新しいものを出す前に必ず前のものを即時消去する。
-    messenger.clearSnackBars();
+    // (注意: clearSnackBars()を直後のshowSnackBar()と同じフレームで呼ぶと、
+    // 新しいSnackBarの表示アニメーションが完了扱いにならず、
+    // duration経過後の自動消去タイマーが一度も動かない不具合があったため、
+    // 「現在表示中の1件だけを閉じる」hideCurrentSnackBar()を使う。)
+    messenger.hideCurrentSnackBar();
     messenger.showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        content: Text(message),
+        duration: duration ?? const Duration(milliseconds: 4000),
+      ),
     );
   }
 }
@@ -1515,12 +1523,11 @@ class _PresentListState extends State<PresentList> {
     setState(() => _brandDuplicatePair = null);
     await _loadPresentList();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-            failCount == 0 ? 'ブランド名を「$canonical」に統一しました' : '一部の変更に失敗しました（$failCount件）'),
-      ),
-    );
+    Utils.showSnackBar(
+        context,
+        failCount == 0
+            ? 'ブランド名を「$canonical」に統一しました'
+            : '一部の変更に失敗しました（$failCount件）');
   }
 
   Widget _buildBrandDuplicateBanner() {
@@ -2213,9 +2220,7 @@ class _PresentListState extends State<PresentList> {
     if (result == true) {
       await _loadPresentList();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('保存しました')),
-        );
+        Utils.showSnackBar(context, '保存しました');
       }
     }
   }
@@ -2246,7 +2251,13 @@ class _PresentListState extends State<PresentList> {
     // 新しいSnackBarが後ろに列を作ってしまい、何件も削除するとトーストが
     // 何十秒も消えないように見えていた。常に前のものを即時消去してから
     // 最新の合算件数のSnackBarだけを出す。
-    messenger.clearSnackBars();
+    messenger.hideCurrentSnackBar();
+    // 注意: SnackBarAction付きのSnackBarは、このFlutterビルドではdurationによる
+    // 自動消去タイマーが機能しない(action無しの単純なSnackBarは正しく消えるが、
+    // actionを付けた途端、表示されたまま二度と自動では消えなくなる。
+    // Playwrightで条件を1つずつ切り分けて確認済み)。Flutter/CanvasKit側の
+    // 挙動に依存せず、下のFuture.delayed(undoWindow)側で明示的に
+    // hideCurrentSnackBar()を呼んで強制的に閉じることで確実に4秒で消す。
     messenger.showSnackBar(
       SnackBar(
         content: Text('${_pendingDeleteItems.length}件削除しました'),
@@ -2266,6 +2277,7 @@ class _PresentListState extends State<PresentList> {
 
     Future.delayed(undoWindow, () async {
       if (myGeneration != _deleteBatchGeneration) return;
+      messenger.hideCurrentSnackBar();
       final toDelete = List<Map<String, dynamic>>.from(_pendingDeleteItems);
       _pendingDeleteItems.clear();
       var queuedOffline = false;
@@ -2400,12 +2412,8 @@ class _PresentListState extends State<PresentList> {
     });
     await _loadPresentList();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-            failCount == 0 ? 'ジャンルを変更しました' : '一部の変更に失敗しました（$failCount件）'),
-      ),
-    );
+    Utils.showSnackBar(context,
+        failCount == 0 ? 'ジャンルを変更しました' : '一部の変更に失敗しました（$failCount件）');
   }
 
   @override
@@ -2526,9 +2534,7 @@ class _PresentListState extends State<PresentList> {
           if (result == true) {
             await _loadPresentList();
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('保存しました')),
-              );
+              Utils.showSnackBar(context, '保存しました');
             }
             if (wasFirstEverRecord) {
               await _maybeShowLoginInviteAfterFirstSave();
@@ -3412,9 +3418,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       if (mounted) setState(() => _showApprovalPrompt = false);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('通信エラーのため反映できませんでした。もう一度お試しください。')),
-        );
+        Utils.showSnackBar(context, '通信エラーのため反映できませんでした。もう一度お試しください。');
       }
     }
   }
@@ -4090,9 +4094,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       firstInvalid.requestFocus();
     });
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('未入力の項目が$invalidCount件あります')),
-      );
+      Utils.showSnackBar(context, '未入力の項目が$invalidCount件あります');
     }
   }
 
@@ -4173,19 +4175,13 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       }
       if (!mounted) return;
       if (wasQueuedOffline) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('オフラインのため保存を保留しました。オンラインになると自動で反映されます。'),
-          ),
-        );
+        Utils.showSnackBar(context, 'オフラインのため保存を保留しました。オンラインになると自動で反映されます。');
       }
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
         setState(() => _isSaving = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('保存に失敗しました: $e')),
-        );
+        Utils.showSnackBar(context, '保存に失敗しました: $e');
       }
     }
   }
@@ -5386,12 +5382,8 @@ class _ItemSearchDialogState extends State<ItemSearchDialog> {
           _searchResults = [];
           _isLoading = false;
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('検索エラー: ${error.toString()}'),
-            duration: const Duration(seconds: 5),
-          ),
-        );
+        Utils.showSnackBar(context, '検索エラー: ${error.toString()}',
+            duration: const Duration(seconds: 5));
       }
     }
   }

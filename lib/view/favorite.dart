@@ -286,7 +286,13 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
     final myGeneration = ++_removeBatchGeneration;
     const undoWindow = Duration(seconds: 4);
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    // 注意: SnackBarAction付きのSnackBarはこのFlutterビルドではduration経過後の
+    // 自動消去タイマーが機能しないため(memo.dartの削除Undoと同じ不具合を
+    // Playwrightで確認済み)、下のFuture.delayed(undoWindow)側で明示的に
+    // hideCurrentSnackBar()を呼んで強制的に閉じることで確実に4秒で消す。
+    messenger.showSnackBar(
       SnackBar(
         content: Text('${_pendingRemoveItems.length}件をお気に入りから削除しました'),
         duration: undoWindow,
@@ -305,6 +311,7 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
 
     Future.delayed(undoWindow, () async {
       if (myGeneration != _removeBatchGeneration) return;
+      messenger.hideCurrentSnackBar();
       final toRemove = List<Map<String, dynamic>>.from(_pendingRemoveItems);
       _pendingRemoveItems.clear();
       final ids = toRemove

@@ -194,6 +194,13 @@ lib/
 - スケルトン(`ItemCardSkeleton`)も同じ`buildTwoColumnCardGrid`を使った2列グリッドに書き換え、画像部分のアスペクト比・テキスト部分の行数を実カードと完全に揃えてレイアウトシフトが起きないようにした（Playwrightで読み込み中→読み込み後のスクリーンショットを比較し、カード位置が1pxもずれないことを確認済み）。
 - 広告(`AdUtils`、現状Webでは常に無効)が有効な場合だけ、2列グリッドとの組み合わせを作り込むコストに見合わないため、従来通りの1列+広告差し込みリストにフォールバックするようにした（`AdUtils.adsEnabled`の分岐）。
 
+## トースト(SnackBar)の挙動（2026-12-23）
+- 削除・お気に入り解除のUndoトースト（`memo.dart`の`_queuePendingDelete`、`favorite.dart`の`_queuePendingRemove`）が「4秒で自動的に消えるはずが、実際には表示されたまま二度と消えない」不具合があった。Playwrightで条件を1つずつ切り分けた結果、**このFlutterビルド(3.44.6)では`SnackBarAction`を付けたSnackBarだけ`duration`による自動消去タイマーが機能しない**ことを確認した（action無しの単純なSnackBarは正しく4秒で消える。`clearSnackBars()`/`hideCurrentSnackBar()`を直前に呼ぶかどうかは無関係で、原因はactionの有無のみ）。
+  - 対応として、Flutter組み込みの自動消去に頼るのをやめ、既存の`Future.delayed(undoWindow, ...)`（実削除を確定するタイマー、Undo可能な猶予期間として元々4秒で実装済み）の中で明示的に`messenger.hideCurrentSnackBar()`を呼んで強制的に閉じるようにした。これにより「元に戻す」ボタンは引き続き機能しつつ、4秒で確実に消えるようになった。
+  - 同じ原因不明のFlutter側の挙動に今後また遭遇した場合に備え、`SnackBarAction`付きのSnackBarを新設する際は自動消去を信用せず、同様に明示的なタイマーで閉じる設計にすること。
+- トースト表示前に前のトーストを即時消去する処理は、全箇所`messenger.clearSnackBars()`ではなく`messenger.hideCurrentSnackBar()`に統一した（`clearSnackBars()`は本来「表示中+待機中の全件」をまとめて消す用途で、`main.dart`の画面遷移時クリア（`_HistoryObserver`）のように単独で呼ぶ分には問題ないが、`showSnackBar()`の直前で呼ぶパターンは上記のaction問題とは別に紛らわしいため避けた）。共通ヘルパー`memo.dart`の`Utils.showSnackBar(context, message, {duration})`に`duration`引数を追加し、memo.dart内の素朴な`ScaffoldMessenger.of(context).showSnackBar(...)`呼び出しは全てこちらに統一した。`main.dart`の全画面共通ヘルパー`AppSnackBar.success`/`.error`も同様に修正済み。
+- トーストの表示位置は、Memoタブの+ボタン(FloatingActionButton、既定で下端から16px・高さ56px)に重ならないよう、`main.dart`の`_snackBarTheme`の`insetPadding`を`EdgeInsets.fromLTRB(16,12,16,88)`に変更した（下側だけ88px確保し、+ボタンの上端(画面下端から72px)より16px以上上に浮くようにしている）。FABが無い画面でもトーストが下部ナビのすぐ上に収まるだけで害はない。
+
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。
 - Memoの保存時は`AuthService.getOrCreateWho(uid, name)`が「同じuser_id×同じwho_name」の完全一致でwhoを検索し、無ければ新規作成する。**表記ゆれ（例:「田中さん」と「たなかさん」）は別人として別のwho_idが作られる**。これを解消するのが人物管理画面の「統合」機能（`PersonService.merge`）：統合元のwho_idが付いた`event`を全て統合先のwho_idへ付け替えてから、統合元の`who`行を削除する。
