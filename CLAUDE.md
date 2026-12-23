@@ -205,6 +205,12 @@ lib/
 - Memoの保存前フォーム内バナー(`memo.dart`の`_computeDuplicateWarnings`、「贈った」記録のみ対象)は、以前は相手名・商品名・ブランド名を単純な`.trim()`の完全一致で比較していたため、名前検索ダイアログ経由で選んだ表記と手入力の表記が全角/半角・ひらがな/カタカナ・区切り記号・空白などでわずかに異なるだけで一致判定を取りこぼし、警告が出ないことがあった。既存の正規化関数`Utils.normalizeString`（ひらがな→カタカナ変換・小文字化・区切り記号や空白の除去。元々はブランド名表記ゆれ統合機能で使用）を相手名・商品名・ブランド名すべての比較に使うよう変更し、表記ゆれに強くした。
 - あわせて、仕様で明示された「1年以内」の条件が未実装だった（以前はどれだけ古い記録でも対象になっていた）ため、`DateTime.now().difference(date) > Duration(days: 365)`の記録は重複候補から除外するようにした。Playwrightで「同名・同ブランド・同じ相手」かつ日付が1年以内の場合は警告バナーが出て、1年より古い場合は出ないことを確認済み。
 
+## サブ画面の操作要素位置（2026-12-23）
+- `ResponsiveWidthBox`は`body`だけを最大760pxのカラムに収めるため、Scaffoldの`AppBar`自体(戻る矢印・ゴミ箱アイコン等)は従来通り画面全幅に表示されていた。そのためデスクトップ等の広い画面では、戻る矢印・ゴミ箱アイコンがカラムの外側、画面の物理的な端に表示されてしまっていた。
+- `lib/widgets/responsive_width.dart`に`double responsiveSidePadding(BuildContext context, {double maxWidth = 760})`を追加し（`(画面幅-760)/2`をクランプ）、サブ画面(戻る矢印を持つ画面)のAppBarの`leading`にこのパディングを足して内側に寄せるようにした。対象: `memo.dart`(記録フォームの戻る矢印・ゴミ箱)、`auth.dart`、`legal.dart`(利用規約・プライバシーポリシー)、`person_management.dart`、`person_detail.dart`、`person_karte_edit_screen.dart`、`home.dart`(商品詳細画面)、`user.dart`(マイページ・アプリについて・`_buildInfoScreen`共通ヘルパー等)。Home/Memo/Favorite/Settingの4つのメインタブ自身のAppBar(LaceBand使用)は対象外（戻る矢印が無いため）。
+- `person_management.dart`・`person_detail.dart`・`person_karte_edit_screen.dart`・`user.dart`の一部画面は元々`body`が`ResponsiveWidthBox`で囲われておらず、デスクトップでは本文も画面全幅に広がっていたため、あわせて`ResponsiveWidthBox`で囲んだ（「アプリについて」画面はセンター寄せの演出済み画面のためAppBarのみ修正し、本文は据え置き）。
+- ログイン画面(`auth.dart`)の`TabBar`（ログイン/新規登録）もAppBarの`bottom:`に直接置くと画面全幅に広がっていたため、`PreferredSize`+`Center`+`ConstrainedBox(maxWidth:760)`で包み、カラム幅に揃えた。
+
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。
 - Memoの保存時は`AuthService.getOrCreateWho(uid, name)`が「同じuser_id×同じwho_name」の完全一致でwhoを検索し、無ければ新規作成する。**表記ゆれ（例:「田中さん」と「たなかさん」）は別人として別のwho_idが作られる**。これを解消するのが人物管理画面の「統合」機能（`PersonService.merge`）：統合元のwho_idが付いた`event`を全て統合先のwho_idへ付け替えてから、統合元の`who`行を削除する。

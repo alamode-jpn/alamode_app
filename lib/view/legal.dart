@@ -97,6 +97,10 @@ class TermsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.greyLight,
       appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: Text('利用規約',
             style: TextStyle(
                 color: primary, fontSize: 18, fontWeight: FontWeight.w600)),
@@ -301,6 +305,10 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.greyLight,
       appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: Text('プライバシーポリシー',
             style: TextStyle(
                 color: primary, fontSize: 18, fontWeight: FontWeight.w600)),

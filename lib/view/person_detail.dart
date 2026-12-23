@@ -7,6 +7,7 @@ import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/view/person_karte_edit_screen.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 
 class PersonDetailScreen extends StatefulWidget {
   final String whoId;
@@ -531,6 +532,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: Row(
           children: [
             PersonAvatar(personName: widget.whoName, radius: 16),
@@ -539,7 +544,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
           ],
         ),
       ),
-      body: _isLoading
+      body: ResponsiveWidthBox(
+        child: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(child: Text(_error!))
@@ -565,6 +571,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                     ],
                   ),
                 ),
+      ),
     );
   }
 }

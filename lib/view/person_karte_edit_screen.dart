@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:alamode_app/main.dart';
 import 'package:alamode_app/services/person_service.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 
 /// 相手カルテで使う好み・苦手タグの共通候補
 /// (Search/Memoのカテゴリーに、個包装が喜ばれる等の属性タグを加えたもの)。
@@ -228,9 +229,14 @@ class _PersonKarteEditScreenState extends State<PersonKarteEditScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          leading: Padding(
+            padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+            child: const BackButton(),
+          ),
           title: Text('${widget.whoName}さんのカルテ'),
         ),
-        body: SingleChildScrollView(
+        body: ResponsiveWidthBox(
+          child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -387,6 +393,7 @@ class _PersonKarteEditScreenState extends State<PersonKarteEditScreen> {
                 ),
               ),
             ],
+          ),
           ),
         ),
       ),

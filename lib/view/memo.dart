@@ -4338,6 +4338,13 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
       },
       child: Scaffold(
         appBar: AppBar(
+          // デスクトップ等の広い画面では戻る矢印・ゴミ箱が画面の物理的な端
+          // (ResponsiveWidthBoxのカラムの外側)に出てしまうため、カラム幅と
+          // 揃うパディングを足して内側に寄せる。
+          leading: Padding(
+            padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+            child: const BackButton(),
+          ),
           title: Text(
             title,
             style: TextStyle(
@@ -4355,6 +4362,7 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
                 tooltip: '削除',
                 onPressed: _showDeleteConfirmation,
               ),
+            SizedBox(width: responsiveSidePadding(context)),
           ],
         ),
         body: ResponsiveWidthBox(child: _buildForm()),

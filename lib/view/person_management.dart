@@ -6,6 +6,7 @@ import 'package:alamode_app/services/person_service.dart';
 import 'package:alamode_app/view/memo.dart' show Constants;
 import 'package:alamode_app/view/person_detail.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
+import 'package:alamode_app/widgets/responsive_width.dart';
 
 class PersonManagementScreen extends StatefulWidget {
   const PersonManagementScreen({super.key});
@@ -250,8 +251,15 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('人物管理')),
-      body: Column(
+      appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
+        title: const Text('人物管理'),
+      ),
+      body: ResponsiveWidthBox(
+        child: Column(
         children: [
           if (!AuthService.instance.isLoggedIn)
             Container(
@@ -296,6 +304,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
             ),
           Expanded(child: _buildBody()),
         ],
+        ),
       ),
     );
   }

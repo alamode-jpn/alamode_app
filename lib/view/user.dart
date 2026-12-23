@@ -1183,7 +1183,13 @@ class _UserScreenState extends State<UserScreen> {
         return;
       default:
         screen = Scaffold(
-          appBar: AppBar(title: Text(title)),
+          appBar: AppBar(
+            leading: Padding(
+              padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+              child: const BackButton(),
+            ),
+            title: Text(title),
+          ),
           body: const Center(child: Text('Coming soon')),
         );
     }
@@ -1253,6 +1259,10 @@ class _UserScreenState extends State<UserScreen> {
     return Scaffold(
       backgroundColor: AppColors.greyLight,
       appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: Text(
           title,
           style: TextStyle(
@@ -2528,6 +2538,10 @@ class _AboutScreenState extends State<_AboutScreen>
     return Scaffold(
       backgroundColor: AppColors.warmWhite,
       appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: const Text(
           'アプリについて',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
@@ -3009,10 +3023,15 @@ class _MyPageScreenState extends State<MyPageScreen> {
     final primary = Theme.of(context).primaryColor;
     return Scaffold(
       appBar: AppBar(
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: Text('マイページ', style: TextStyle(color: primary)),
         iconTheme: IconThemeData(color: primary),
       ),
-      body: _isLoading
+      body: ResponsiveWidthBox(
+        child: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(20),
@@ -3262,6 +3281,7 @@ class _MyPageScreenState extends State<MyPageScreen> {
                 ],
               ),
             ),
+      ),
     );
   }
 

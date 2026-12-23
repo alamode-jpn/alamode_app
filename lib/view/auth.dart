@@ -235,17 +235,32 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
     final primary = Theme.of(context).primaryColor;
     return Scaffold(
       appBar: AppBar(
+        // デスクトップ等の広い画面では戻る矢印が画面の物理的な端
+        // (ResponsiveWidthBoxのカラムの外側)に出てしまうため、カラム幅と
+        // 揃うパディングを足して内側に寄せる。
+        leading: Padding(
+          padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+          child: const BackButton(),
+        ),
         title: Text('アカウント', style: TextStyle(color: primary)),
         iconTheme: IconThemeData(color: primary),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: primary,
-          unselectedLabelColor: AppColors.blackLight,
-          indicatorColor: primary,
-          tabs: const [
-            Tab(text: 'ログイン'),
-            Tab(text: '新規登録'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(48),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: TabBar(
+                controller: _tabController,
+                labelColor: primary,
+                unselectedLabelColor: AppColors.blackLight,
+                indicatorColor: primary,
+                tabs: const [
+                  Tab(text: 'ログイン'),
+                  Tab(text: '新規登録'),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       body: ResponsiveWidthBox(

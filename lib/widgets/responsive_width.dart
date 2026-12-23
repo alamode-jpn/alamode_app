@@ -34,3 +34,13 @@ class ResponsiveWidthBox extends StatelessWidget {
     );
   }
 }
+
+/// サブ画面のAppBarは画面全幅に表示されるため、デスクトップ等の広い画面では
+/// 戻る矢印・ゴミ箱などの操作要素が画面の物理的な端(ResponsiveWidthBoxが
+/// 作るカラムの外側、グレーの余白の上)に表示されてしまう。この関数で
+/// カラム(既定760px)の左右端と揃うパディング幅を計算し、AppBarの
+/// leading/actionsにそのパディングを足して内側に寄せるために使う。
+double responsiveSidePadding(BuildContext context, {double maxWidth = 760}) {
+  final screenWidth = MediaQuery.of(context).size.width;
+  return ((screenWidth - maxWidth) / 2).clamp(0.0, double.infinity);
+}

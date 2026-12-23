@@ -2103,9 +2103,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             return Scaffold(
               backgroundColor: AppColors.greyLight,
               appBar: AppBar(
-                leading: IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => Navigator.of(context).pop(true),
+                leading: Padding(
+                  padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
                 ),
               ),
               body: const Center(child: CircularProgressIndicator()),
@@ -2116,9 +2119,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             return Scaffold(
               backgroundColor: AppColors.greyLight,
               appBar: AppBar(
-                leading: IconButton(
-                  icon: const Icon(Icons.arrow_back),
-                  onPressed: () => Navigator.of(context).pop(true),
+                leading: Padding(
+                  padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+                  child: IconButton(
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: () => Navigator.of(context).pop(true),
+                  ),
                 ),
               ),
               body: const Center(child: Text('商品が見つかりません')),
@@ -2134,9 +2140,12 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               shadowColor: AppColors.shadowColor,
               surfaceTintColor: Colors.transparent,
               titleSpacing: 0,
-              leading: IconButton(
-                icon: Icon(Icons.arrow_back, color: Theme.of(context).primaryColor),
-                onPressed: () => Navigator.of(context).pop(true),
+              leading: Padding(
+                padding: EdgeInsets.only(left: responsiveSidePadding(context)),
+                child: IconButton(
+                  icon: Icon(Icons.arrow_back, color: Theme.of(context).primaryColor),
+                  onPressed: () => Navigator.of(context).pop(true),
+                ),
               ),
               title: Text(
                 item['item_name'] as String? ?? '',
