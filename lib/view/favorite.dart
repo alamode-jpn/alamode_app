@@ -714,59 +714,58 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
                         ),
                       ],
                     )
-                  : ListView.builder(
-                      itemCount: AdUtils.adsEnabled
-                          ? AdUtils.calculateListItemCount(
-                              _filteredList.length)
-                          : _filteredList.length,
-                      itemBuilder: (context, index) {
-                        if (AdUtils.adsEnabled &&
-                            AdUtils.shouldShowAdAt(index)) {
-                          return AdUtils.buildAdBanner();
-                        }
-                        final itemIndex = AdUtils.adsEnabled
-                            ? AdUtils.getActualItemIndex(index)
-                            : index;
-                        if (itemIndex >= _filteredList.length) {
-                          return const SizedBox.shrink();
-                        }
-                        final item = _filteredList[itemIndex];
-                        final itemId = item['item_id']?.toString() ?? '';
-                        return ItemCard(
-                          item: item,
-                          itemId: itemId,
-                          index: itemIndex,
-                          selectionMode: _selectionMode,
-                          selected: _selectedIds.contains(itemId),
-                          onFavoriteChanged: () {
-                            _loadFavoriteItems();
-                          },
-                          onTap: () {
-                            if (_selectionMode) {
-                              _toggleItemSelection(itemId);
-                              return;
+                  : AdUtils.adsEnabled
+                      // 広告(現状Webでは常に無効)が有効な場合は、2列グリッドでの
+                      // 広告挿入を作り込む価値が薄いため、従来の1列+広告に戻す。
+                      ? ListView.builder(
+                          itemCount: AdUtils.calculateListItemCount(
+                              _filteredList.length),
+                          itemBuilder: (context, index) {
+                            if (AdUtils.shouldShowAdAt(index)) {
+                              return AdUtils.buildAdBanner();
                             }
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    ItemDetailScreen(itemId: itemId),
-                              ),
+                            final itemIndex =
+                                AdUtils.getActualItemIndex(index);
+                            if (itemIndex >= _filteredList.length) {
+                              return const SizedBox.shrink();
+                            }
+                            final item = _filteredList[itemIndex];
+                            final itemId = item['item_id']?.toString() ?? '';
+                            return ItemCard(
+                              item: item,
+                              itemId: itemId,
+                              index: itemIndex,
+                              isDesktop: true,
+                              selectionMode: _selectionMode,
+                              selected: _selectedIds.contains(itemId),
+                              onFavoriteChanged: _loadFavoriteItems,
+                              onTap: () => _handleItemTap(item, itemId),
+                              onLongPress: () => _handleItemLongPress(itemId),
                             );
                           },
-                          onLongPress: () {
-                            if (!_selectionMode) {
-                              setState(() {
-                                _selectionMode = true;
-                                _selectedIds = {itemId};
-                              });
-                            } else {
-                              _toggleItemSelection(itemId);
-                            }
-                          },
-                        );
-                      },
-                    ),
+                        )
+                      : buildTwoColumnCardGrid([
+                          for (int itemIndex = 0;
+                              itemIndex < _filteredList.length;
+                              itemIndex++)
+                            (isDesktop) {
+                              final item = _filteredList[itemIndex];
+                              final itemId =
+                                  item['item_id']?.toString() ?? '';
+                              return ItemCard(
+                                item: item,
+                                itemId: itemId,
+                                index: itemIndex,
+                                isDesktop: isDesktop,
+                                selectionMode: _selectionMode,
+                                selected: _selectedIds.contains(itemId),
+                                onFavoriteChanged: _loadFavoriteItems,
+                                onTap: () => _handleItemTap(item, itemId),
+                                onLongPress: () =>
+                                    _handleItemLongPress(itemId),
+                              );
+                            },
+                        ]),
               ),
             ),
             if (_selectionMode) _buildSelectionBar(),
@@ -774,6 +773,30 @@ class _FavoriteScreenState extends State<FavoriteScreen> {
         ),
       ),
     );
+  }
+
+  void _handleItemTap(Map<String, dynamic> item, String itemId) {
+    if (_selectionMode) {
+      _toggleItemSelection(itemId);
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ItemDetailScreen(itemId: itemId),
+      ),
+    );
+  }
+
+  void _handleItemLongPress(String itemId) {
+    if (!_selectionMode) {
+      setState(() {
+        _selectionMode = true;
+        _selectedIds = {itemId};
+      });
+    } else {
+      _toggleItemSelection(itemId);
+    }
   }
 
   Widget _buildSelectionBar() {

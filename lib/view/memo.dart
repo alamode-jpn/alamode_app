@@ -2011,6 +2011,8 @@ class _PresentListState extends State<PresentList> {
     return CardImageBand(
       imageUrls: imageUrls,
       categories: categories.isEmpty ? const [null] : categories,
+      // 画像高さ=カラム内幅×0.38(aspectRatio=width/height=1/0.38)。
+      aspectRatio: 1 / 0.38,
       imageBuilder: (context, url) =>
           CommonWidgets.buildImage(url, widget.presentService, fit: BoxFit.cover),
     );
@@ -2159,9 +2161,11 @@ class _PresentListState extends State<PresentList> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
       child: Row(
         children: [
-          Icon(Icons.schedule, size: 12, color: AppColors.blackLight.withValues(alpha: 0.7)),
+          const Icon(Icons.schedule, size: 12, color: AppColors.blackLight),
           const SizedBox(width: 4),
-          Text(label, style: TextStyle(fontSize: 11, color: AppColors.blackLight.withValues(alpha: 0.9))),
+          // 半透明(alpha<1)だと白背景に対してコントラスト比4.5:1を割り込む
+          // ため、賞味期限の補助テキストは不透明のblackLightで表示する。
+          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.blackLight)),
         ],
       ),
     );

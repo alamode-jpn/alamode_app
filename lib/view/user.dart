@@ -568,7 +568,9 @@ class _UserScreenState extends State<UserScreen> {
                     themeNotifier.value = i;
                     final prefs = await SharedPreferences.getInstance();
                     await prefs.setString('theme_key', theme['key'] as String);
+                    if (!context.mounted) return;
                     setState(() {});
+                    Navigator.of(context).pop();
                   },
                   child: Container(
                     margin: EdgeInsets.only(

@@ -14,6 +14,9 @@ class CardImageBand extends StatelessWidget {
   final List<String?> categories;
   final double borderRadius;
   final Widget Function(BuildContext context, String url) imageBuilder;
+  // 幅に対する高さの比率(width / height)。呼び出し側のカードデザインに
+  // 合わせて指定する(例: Search/Favグリッドは3:2・4:3、Memoは幅×0.38)。
+  final double aspectRatio;
 
   const CardImageBand({
     super.key,
@@ -21,18 +24,15 @@ class CardImageBand extends StatelessWidget {
     required this.imageBuilder,
     this.categories = const [null],
     this.borderRadius = 6,
+    this.aspectRatio = 2.0,
   });
-
-  static double heightForWidth(double width) {
-    return (width * 0.5).clamp(180.0, 340.0);
-  }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 350.0;
-        final height = heightForWidth(width);
+        final height = width / aspectRatio;
         return Container(
           height: height,
           width: double.infinity,

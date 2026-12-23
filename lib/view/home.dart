@@ -680,40 +680,59 @@ class _ItemListState extends State<ItemList>
           return const Center(child: Text('条件に合う商品が見つかりません'));
         }
 
-        return ListView.builder(
-          itemCount: AdUtils.adsEnabled
-              ? AdUtils.calculateListItemCount(filteredDocs.length)
-              : filteredDocs.length,
-          itemBuilder: (context, index) {
-            if (AdUtils.adsEnabled && AdUtils.shouldShowAdAt(index)) {
-              return AdUtils.buildAdBanner();
-            }
-            final itemIndex =
-                AdUtils.adsEnabled ? AdUtils.getActualItemIndex(index) : index;
-            if (itemIndex >= filteredDocs.length) {
-              return const SizedBox.shrink();
-            }
-            final item = filteredDocs[itemIndex];
-            // ignore: avoid_print
-            return ItemCard(
-              item: item,
-              itemId: item['item_id']?.toString() ?? '',
-              index: itemIndex,
-              onFavoriteChanged: () {},
-              onTap: () async {
-                final result = await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => ItemDetailScreen(itemId: item['item_id']?.toString() ?? ''),
-                  ),
-                );
-                if (result == true) setState(() {});
-              },
-            );
-          },
-        );
+        // 広告(現状Webでは常に無効)が有効な場合は、2列グリッドでの広告挿入を
+        // 作り込む価値が薄いため、従来通りの1列+広告リストにフォールバックする。
+        if (AdUtils.adsEnabled) {
+          return ListView.builder(
+            itemCount: AdUtils.calculateListItemCount(filteredDocs.length),
+            itemBuilder: (context, index) {
+              if (AdUtils.shouldShowAdAt(index)) {
+                return AdUtils.buildAdBanner();
+              }
+              final itemIndex = AdUtils.getActualItemIndex(index);
+              if (itemIndex >= filteredDocs.length) {
+                return const SizedBox.shrink();
+              }
+              final item = filteredDocs[itemIndex];
+              return ItemCard(
+                item: item,
+                itemId: item['item_id']?.toString() ?? '',
+                index: itemIndex,
+                isDesktop: true,
+                onFavoriteChanged: () {},
+                onTap: () => _openItemDetail(item),
+              );
+            },
+          );
+        }
+
+        return buildTwoColumnCardGrid([
+          for (int itemIndex = 0; itemIndex < filteredDocs.length; itemIndex++)
+            (isDesktop) {
+              final item = filteredDocs[itemIndex];
+              return ItemCard(
+                item: item,
+                itemId: item['item_id']?.toString() ?? '',
+                index: itemIndex,
+                isDesktop: isDesktop,
+                onFavoriteChanged: () {},
+                onTap: () => _openItemDetail(item),
+              );
+            },
+        ]);
       },
     );
+  }
+
+  Future<void> _openItemDetail(Map<String, dynamic> item) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) =>
+            ItemDetailScreen(itemId: item['item_id']?.toString() ?? ''),
+      ),
+    );
+    if (result == true) setState(() {});
   }
 
   async.Future<List<Map<String, dynamic>>> _applyClientSideFilters(
@@ -1244,94 +1263,110 @@ class _ShimmerBoxState extends State<_ShimmerBox>
   }
 }
 
+/// Search/Favの商品カードを2列グリッドで並べる共通レイアウト。
+/// 列数は常に2列(カラム幅によらず、スマホ375pxでも2列)。カラム幅
+/// (ResponsiveWidthBoxで最大760pxに制限された、この一覧自身の利用可能幅)が
+/// 600px以上かどうかで「デスクトップ/スマホ」の余白・列間を切り替える。
+/// デスクトップ: 左右余白なし・列間16px。スマホ: 左右余白20px・列間12px。
+/// 行間はどちらも20px。
+Widget buildTwoColumnCardGrid(
+    List<Widget Function(bool isDesktop)> cardBuilders) {
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      final isDesktop = constraints.maxWidth >= 600;
+      final hGap = isDesktop ? 16.0 : 12.0;
+      final hPad = isDesktop ? 0.0 : 20.0;
+      final rowCount = (cardBuilders.length / 2).ceil();
+      return ListView.builder(
+        padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 12),
+        itemCount: rowCount,
+        itemBuilder: (context, rowIndex) {
+          final i = rowIndex * 2;
+          final hasRight = i + 1 < cardBuilders.length;
+          return Padding(
+            padding: EdgeInsets.only(
+                bottom: rowIndex == rowCount - 1 ? 0 : 20),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: cardBuilders[i](isDesktop)),
+                SizedBox(width: hGap),
+                Expanded(
+                  child: hasRight
+                      ? cardBuilders[i + 1](isDesktop)
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
 /// ItemCardと同じ寸法のプレースホルダー。読み込み完了前にカードの形を先に見せ、
-/// 体感速度を上げるためのもの（内容はShimmerBoxで表現する）。
+/// 体感速度を上げるためのもの（内容はShimmerBoxで表現する。レイアウトシフトを
+/// 避けるため、画像のアスペクト比やテキスト部の行数は実カードと揃えてある）。
 class ItemCardSkeleton extends StatelessWidget {
-  final int index;
-  const ItemCardSkeleton({super.key, this.index = 0});
+  final bool isDesktop;
+  const ItemCardSkeleton({super.key, this.isDesktop = true});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: EdgeInsets.only(top: index == 0 ? 0 : 2, bottom: 4),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: AppColors.greyMedium, width: 0.5),
-          bottom: BorderSide(color: AppColors.greyMedium, width: 1),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AspectRatio(
+          aspectRatio: isDesktop ? 3 / 2 : 4 / 3,
+          child: const _ShimmerBox(
+            width: double.infinity,
+            height: double.infinity,
+            borderRadius: BorderRadius.all(Radius.circular(8)),
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const _ShimmerBox(
-                  width: 150,
-                  height: 14,
-                  borderRadius: BorderRadius.all(Radius.circular(4)),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    const _ShimmerBox(
-                      width: 60,
-                      height: 10,
-                      borderRadius: BorderRadius.all(Radius.circular(4)),
-                    ),
-                    const Spacer(),
-                    const _ShimmerBox(
-                      width: 36,
-                      height: 14,
-                      borderRadius: BorderRadius.all(Radius.circular(8)),
-                    ),
-                    const SizedBox(width: 8),
-                    const _ShimmerBox(
-                      width: 28,
-                      height: 20,
-                      borderRadius: BorderRadius.all(Radius.circular(14)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-              ],
-            ),
-          ),
-          const _ShimmerBox(height: 90),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: const [
-                _ShimmerBox(
-                  width: 70,
-                  height: 13,
-                  borderRadius: BorderRadius.all(Radius.circular(4)),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(height: 8),
+        _ShimmerBox(
+          width: isDesktop ? 90 : 70,
+          height: 11,
+          borderRadius: const BorderRadius.all(Radius.circular(4)),
+        ),
+        const SizedBox(height: 6),
+        _ShimmerBox(
+          width: double.infinity,
+          height: isDesktop ? 15 : 14,
+          borderRadius: const BorderRadius.all(Radius.circular(4)),
+        ),
+        const SizedBox(height: 4),
+        _ShimmerBox(
+          width: isDesktop ? 180 : 110,
+          height: isDesktop ? 15 : 14,
+          borderRadius: const BorderRadius.all(Radius.circular(4)),
+        ),
+        const SizedBox(height: 8),
+        _ShimmerBox(
+          width: 70,
+          height: 13,
+          borderRadius: const BorderRadius.all(Radius.circular(4)),
+        ),
+      ],
     );
   }
 }
 
-/// 一覧の読み込み中に表示するスケルトンリスト。
+/// 一覧の読み込み中に表示するスケルトンリスト(実カードと同じ2列グリッド)。
 Widget buildItemListSkeleton({int count = 4}) {
-  return ListView.builder(
-    itemCount: count,
-    itemBuilder: (context, index) => ItemCardSkeleton(index: index),
-  );
+  return buildTwoColumnCardGrid([
+    for (int i = 0; i < count; i++)
+      (isDesktop) => ItemCardSkeleton(isDesktop: isDesktop),
+  ]);
 }
 
 class ItemCard extends StatelessWidget {
   final Map<String, dynamic> item;
   final String itemId;
   final int index;
+  final bool isDesktop;
   final VoidCallback? onFavoriteChanged;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -1343,6 +1378,7 @@ class ItemCard extends StatelessWidget {
     required this.item,
     required this.itemId,
     required this.index,
+    required this.isDesktop,
     this.onFavoriteChanged,
     this.onTap,
     this.onLongPress,
@@ -1357,133 +1393,55 @@ class ItemCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Container(
-        margin: EdgeInsets.only(top: index == 0 ? 0 : 2, bottom: 4),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: selected
-              ? Border.all(color: Theme.of(context).primaryColor, width: 2)
-              : const Border(
-                  top: BorderSide(color: AppColors.greyMedium, width: 0.5),
-                  bottom: BorderSide(color: AppColors.greyMedium, width: 1),
-                ),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadowColor,
-              spreadRadius: 0,
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            Padding(
-              padding: EdgeInsets.only(right: selectionMode ? 32 : 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildItemHeader(context),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                    child: _buildItemImages(context, item),
-                  ),
-                  _buildItemFooter(currencyFormat, item),
-                ],
-              ),
-            ),
-            if (selectionMode)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Container(
-                  width: 22,
-                  height: 22,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected
-                        ? Theme.of(context).primaryColor
-                        : Colors.white,
-                    border: Border.all(
-                      color: selected
-                          ? Theme.of(context).primaryColor
-                          : AppColors.greyDark,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: selected
-                      ? const Icon(Icons.check, size: 14, color: Colors.white)
-                      : null,
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildItemHeader(BuildContext context) {
-    final brandName = item['brand_name'] as String?;
-    final category = item['item_category'] as String?;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 0),
+      // カード自体には枠・影を付けない(区切りはグリッドの余白のみ)。
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            item['item_name'] as String? ?? '',
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).primaryColor,
-            ),
-            overflow: TextOverflow.ellipsis,
-            maxLines: 1,
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+          Stack(
             children: [
-              const Icon(Icons.storefront, size: 12, color: AppColors.blackLight),
-              const SizedBox(width: 3),
-              if (brandName != null && brandName.isNotEmpty)
-                Expanded(
-                  child: Text(
-                    brandName,
-                    style: const TextStyle(fontSize: 12, color: AppColors.blackLight),
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                  ),
-                )
-              else
-                const Spacer(),
-              if (category != null && category.isNotEmpty)
-                ...category.split(',').map((c) => c.trim()).where((c) => c.isNotEmpty).map((c) =>
-                  Container(
-                    margin: const EdgeInsets.only(left: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: AppColors.greyDark, width: 1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(c, style: const TextStyle(fontSize: 9, color: AppColors.blackLight)),
-                  )
-                ),
-              const SizedBox(width: 6),
-              SizedBox(
-                width: 32,
-                height: 28,
+              _buildItemImages(context, item),
+              Positioned(
+                top: 4,
+                right: 4,
                 child: IgnorePointer(
                   ignoring: selectionMode,
                   child: FavoriteButton(
                     itemId: itemId,
                     onFavoriteChanged: onFavoriteChanged ?? () {},
+                    size: 18,
+                    tapTargetSize: 44,
+                    circleDiameter: 32,
                   ),
                 ),
               ),
+              if (selectionMode)
+                Positioned(
+                  top: 8,
+                  left: 8,
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected
+                          ? Theme.of(context).primaryColor
+                          : Colors.white,
+                      border: Border.all(
+                        color: selected
+                            ? Theme.of(context).primaryColor
+                            : AppColors.greyDark,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? const Icon(Icons.check, size: 14, color: Colors.white)
+                        : null,
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
+          _buildItemText(context, currencyFormat, item),
         ],
       ),
     );
@@ -1508,6 +1466,9 @@ class ItemCard extends StatelessWidget {
     return CardImageBand(
       imageUrls: imageUrls,
       categories: [item['item_category'] as String?],
+      borderRadius: 8,
+      // デスクトップは3:2、スマホは4:3。
+      aspectRatio: isDesktop ? 3 / 2 : 4 / 3,
       imageBuilder: (context, url) => CachedNetworkImage(
         imageUrl: url,
         fit: BoxFit.cover,
@@ -1530,35 +1491,56 @@ class ItemCard extends StatelessWidget {
     );
   }
 
-  Widget _buildItemFooter(
-      NumberFormat currencyFormat, Map<String, dynamic> item) {
+  Widget _buildItemText(BuildContext context, NumberFormat currencyFormat,
+      Map<String, dynamic> item) {
+    final brandName = item['brand_name'] as String?;
     final price = item['item_price10percent'] as num?;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          const Spacer(),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (brandName != null && brandName.isNotEmpty)
           Text(
-            price != null ? '¥ ${currencyFormat.format(price)}' : '—',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.blackDark,
-              letterSpacing: 0.5,
-            ),
-          ),
-          const SizedBox(width: 3),
-          const Text(
-            '(税込)',
+            brandName,
             style: TextStyle(
-              fontSize: 9,
-              color: AppColors.blackLight,
+              fontSize: 11,
+              letterSpacing: 11 * 0.12,
+              color: Theme.of(context).primaryColor.withValues(alpha: 0.7),
             ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ],
-      ),
+        const SizedBox(height: 4),
+        Text(
+          item['item_name'] as String? ?? '',
+          style: TextStyle(
+            fontSize: isDesktop ? 15 : 14,
+            color: AppColors.blackDark,
+            height: 1.4,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              price != null ? '¥ ${currencyFormat.format(price)}' : '—',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppColors.blackDark,
+              ),
+            ),
+            const SizedBox(width: 3),
+            const Text(
+              '（税込）',
+              style: TextStyle(fontSize: 11, color: AppColors.blackLight),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -3269,11 +3251,19 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
 class FavoriteButton extends StatefulWidget {
   final String itemId;
   final VoidCallback onFavoriteChanged;
+  final double size;
+  // 画像に重ねて表示する場合のタップ領域(44x44推奨)と、その中に敷く
+  // 白い円の直径。両方nullなら従来通りアイコンそのままのサイズで表示する。
+  final double? tapTargetSize;
+  final double? circleDiameter;
 
   const FavoriteButton({
     super.key,
     required this.itemId,
     required this.onFavoriteChanged,
+    this.size = 22,
+    this.tapTargetSize,
+    this.circleDiameter,
   });
 
   @override
@@ -3315,16 +3305,33 @@ class _FavoriteButtonState extends State<FavoriteButton> {
       future: _isFavoriteFuture,
       builder: (context, snapshot) {
         bool isFavorite = snapshot.data ?? false;
+        Widget icon = Icon(
+          isFavorite ? Icons.favorite : Icons.favorite_border,
+          color: isFavorite ? AppColors.favoriteColor : AppColors.greyDark,
+          size: widget.size,
+        );
+        if (widget.circleDiameter != null) {
+          icon = Container(
+            width: widget.circleDiameter,
+            height: widget.circleDiameter,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+            child: icon,
+          );
+        }
         return IconButton(
-          icon: Icon(
-            isFavorite ? Icons.favorite : Icons.favorite_border,
-            color: isFavorite ? AppColors.favoriteColor : AppColors.greyDark,
-            size: 22,
-          ),
+          icon: icon,
           tooltip: isFavorite ? 'お気に入り解除' : 'お気に入りに追加',
           onPressed: _toggleFavorite,
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(),
+          constraints: widget.tapTargetSize != null
+              ? BoxConstraints(
+                  minWidth: widget.tapTargetSize!,
+                  minHeight: widget.tapTargetSize!)
+              : const BoxConstraints(),
         );
       },
     );

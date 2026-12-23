@@ -115,11 +115,12 @@ class _LaceBandState extends State<LaceBand> {
   Widget _buildLabel(DateEvent event, {Key? key}) {
     // 自動切り替えを読み上げ対象にしない(liveRegionを付けない通常のText)。
     // 柄の上でも読めるよう、白の半透明ピル背景を敷く("薄い背景"の指摘に対応)。
+    // 不透明度は90%以上を確保し、柄が濃い位置でも文字が沈まないようにする。
     return Container(
       key: key,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
+        color: Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(

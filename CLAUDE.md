@@ -185,6 +185,15 @@ lib/
 - **ロゴとの余白が気になる、との指摘（2026-12-19）**: `Header`（`lib/widgets/header.dart`）の`toolbarHeight`を52→46、ロゴの`Padding`を`symmetric(vertical: 6)`→`only(top: 10, bottom: 2)`の非対称に変更（上端クリアランス8px以上は維持しつつ下側の余白だけ詰める）。あわせて`DateEventBanner`の高さも20→18に詰めた。
 - **「メイン画面が下すぎてヘッダーをもっと小さくまとめたい」との指摘（2026-12-22）**: ヘッダー全体（ロゴ帯・日付帯・レース帯・見出し）を一段階ずつさらに縮小。`Header`の`toolbarHeight`を46→42、ロゴPaddingを`top:10,bottom:2`→`top:8,bottom:1`（上端クリアランス8pxは維持）、`DateEventBanner`の高さを18→16、レース帯を48→40px、レース↔見出しの間隔(SizedBox)を10→6pxに変更。見出し行自体の高さ(Expandedスロット、24px)は文字切れ再発防止のため据え置いた。結果、各タブの`toolbarHeight`はHome: 90.0→78.0、Memo/Favorite/Setting: 82.0→70.0に。ビルド後にスクリーンショット＋ピクセルサンプリングで見出しテキストに上下の欠けが無いことを確認済み。
 
+## 商品カード(Search/Fav)の2列グリッド化（2026-12-23）
+- `lib/view/home.dart`の`ItemCard`/`ItemCardSkeleton`を全面的に書き換え、Search(home.dart)・Favorite(favorite.dart)の商品一覧を1列の横長カードから2列グリッドに変更した。列数は常に2列固定（スマホ375pxでも2列）。
+- 列数・余白・列間は共通関数`buildTwoColumnCardGrid(List<Widget Function(bool isDesktop)> cardBuilders)`（home.dart、`ItemCard`クラスの直前）に集約した。内部で`LayoutBuilder`によりその時点の利用可能幅(`ResponsiveWidthBox`で最大760pxに制限済み)を見て、600px以上なら「デスクトップ」扱い(左右余白なし・列間16px)、未満なら「スマホ」扱い(左右余白20px・列間12px)に切り替える。行間はどちらも20px。呼び出し側は商品データごとに`(isDesktop) => ItemCard(...)`という関数のリストを渡すだけでよい。
+- 画像のアスペクト比もこのisDesktopで切り替える（デスクトップ3:2・スマホ4:3）。`CardImageBand`（`lib/widgets/card_image_band.dart`）はこれまで幅から高さを決め打ちのクランプ式(`heightForWidth`)で計算していたが、呼び出し側が任意の`aspectRatio`(幅/高さ)を指定できるよう変更した。Memo(`memo.dart`)側は従来通り1列のままだが、こちらも新しいapiに合わせて「画像高さ=カラム内幅×0.38」(`aspectRatio: 1/0.38`)を明示的に渡すよう変更している。
+- カード自体の枠線・影は廃止し、区切りはグリッドの余白のみにした。商品名・価格の文字色もテーマ色(青系)から墨色(`AppColors.blackDark`)に変更（ブランド名のみテーマ色の70%不透明度を残している）。
+- ハートボタン（`FavoriteButton`）に`size`/`tapTargetSize`/`circleDiameter`の3パラメータを追加し、画像右上に重ねて表示できるようにした。見た目は32px白円(不透明度90%)+18pxハートだが、`IconButton`の`constraints`を`tapTargetSize`(44px)で広げることでタップ領域だけを大きくしている（`circleDiameter`を指定した時だけ、アイコンを白円で包むdecorationが付く。他の呼び出し箇所(商品詳細画面)は`size`のみ指定したままで従来通りの見た目・挙動を維持）。
+- スケルトン(`ItemCardSkeleton`)も同じ`buildTwoColumnCardGrid`を使った2列グリッドに書き換え、画像部分のアスペクト比・テキスト部分の行数を実カードと完全に揃えてレイアウトシフトが起きないようにした（Playwrightで読み込み中→読み込み後のスクリーンショットを比較し、カード位置が1pxもずれないことを確認済み）。
+- 広告(`AdUtils`、現状Webでは常に無効)が有効な場合だけ、2列グリッドとの組み合わせを作り込むコストに見合わないため、従来通りの1列+広告差し込みリストにフォールバックするようにした（`AdUtils.adsEnabled`の分岐）。
+
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。
 - Memoの保存時は`AuthService.getOrCreateWho(uid, name)`が「同じuser_id×同じwho_name」の完全一致でwhoを検索し、無ければ新規作成する。**表記ゆれ（例:「田中さん」と「たなかさん」）は別人として別のwho_idが作られる**。これを解消するのが人物管理画面の「統合」機能（`PersonService.merge`）：統合元のwho_idが付いた`event`を全て統合先のwho_idへ付け替えてから、統合元の`who`行を削除する。
