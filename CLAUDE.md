@@ -220,6 +220,11 @@ lib/
 - **絞り込み・並び替えアイコンボタンのタップ領域**(`lib/view/home.dart`の`_buildFilterAndSortRow`): 40×40pxで意図せずタップ領域が小さくなっていたのを48×48pxに拡大し、アイコンの下に11pxの「絞り込み」「並び替え」ラベルを併記した(`PopupMenuButton.icon`にColumn(アイコン+ラベル)を渡す形で実装)。検索欄・ゴミ箱アイコンの`IconButton`はもともと明示的な`constraints`指定が無く、デフォルトの最小タップ領域(48×48px)が確保されていたため変更不要だった。
 - **賞味期限お知らせオフ時の表示統一**: 設定の「賞味期限のお知らせ」をオフにした場合、Memo一覧上部のバナー(`_PresentListState`内、`_expiryNotifEnabled`で既にガード済み)は非表示になっていたが、①Memoカード上の残り日数バッジ(`_buildExpiryBadge`)と②ヘッダーの日付イベント帯(`lib/services/date_event_service.dart`の`_personalEvents`が生成する「〇〇の賞味期限」イベント)はこの設定を見ておらず、オフにしても表示され続ける不統一があった。両方に`_expiryNotifEnabled`(date_event_service.dart側は`SharedPreferences`から直接`expiry_notification_enabled`を読む)のガードを追加し、3箇所とも設定に連動するよう統一した。
 
+## 初回起動スプラッシュ画面（2026-12-23）
+- 初回起動時にのみ、アプリの概要(ロゴ・一言説明・Search/Memo/Favの3機能紹介)を表示する`SplashOnboardingScreen`(`lib/view/splash_screen.dart`)を追加した。「はじめる」ボタンを押すとSharedPreferencesに`onboarding_seen`(bool)を保存し、以後は表示しない。
+- 表示判定は`main.dart`の`_AppEntryGate`(StatefulWidget)が行う。`_AppRouterDelegate`の`onGenerateRoute`が組み立てていたルートを、従来の`MainApp()`直接生成から`_AppEntryGate()`経由に変更した。`initState`でSharedPreferencesを非同期に読み、判定が終わるまでの一瞬は白画面(`Scaffold(backgroundColor: AppColors.warmWhite)`)のみ表示してチラつきを防いでいる。
+- ログイン有無・ゲスト/会員を問わず「このブラウザでこのアプリを開いたことがあるか」だけで判定する(ユーザー単位ではない。ログイン前に判定が必要なため)。
+
 ## 人物管理（who）
 - `who`テーブルはログインユーザーのみが持つ（guestの「贈った相手」はSupabaseの`who`に行を作らず、ローカルのpresentデータ内に文字列として埋め込まれているだけ）。そのため`person_management.dart`・`person_service.dart`は未ログイン時は「ログインすると使えます」の案内のみを表示する。
 - Memoの保存時は`AuthService.getOrCreateWho(uid, name)`が「同じuser_id×同じwho_name」の完全一致でwhoを検索し、無ければ新規作成する。**表記ゆれ（例:「田中さん」と「たなかさん」）は別人として別のwho_idが作られる**。これを解消するのが人物管理画面の「統合」機能（`PersonService.merge`）：統合元のwho_idが付いた`event`を全て統合先のwho_idへ付け替えてから、統合元の`who`行を削除する。

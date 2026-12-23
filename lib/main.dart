@@ -15,6 +15,7 @@ import 'package:alamode_app/widgets/responsive_width.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/services/date_event_service.dart';
 import 'package:alamode_app/view/person_detail.dart';
+import 'package:alamode_app/view/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -337,8 +338,52 @@ class _AppRouterDelegate extends RouterDelegate<int>
       key: navigatorKey,
       observers: [_observer],
       onGenerateRoute: (settings) =>
-          MaterialPageRoute(builder: (_) => MainApp()),
+          MaterialPageRoute(builder: (_) => const _AppEntryGate()),
     );
+  }
+}
+
+/// 初回起動かどうかを判定し、初回のみ`SplashOnboardingScreen`を挟んでから
+/// `MainApp`へ進む(SharedPreferencesの`onboarding_seen`フラグで一度だけ)。
+class _AppEntryGate extends StatefulWidget {
+  const _AppEntryGate();
+
+  @override
+  State<_AppEntryGate> createState() => _AppEntryGateState();
+}
+
+class _AppEntryGateState extends State<_AppEntryGate> {
+  static const _prefsKey = 'onboarding_seen';
+  bool? _showSplash;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkFirstLaunch();
+  }
+
+  Future<void> _checkFirstLaunch() async {
+    final prefs = await SharedPreferences.getInstance();
+    final seen = prefs.getBool(_prefsKey) ?? false;
+    if (mounted) setState(() => _showSplash = !seen);
+  }
+
+  Future<void> _dismissSplash() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefsKey, true);
+    if (mounted) setState(() => _showSplash = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // 判定が終わるまでの一瞬は白画面のみ(チラつき防止のため、ロゴ等は出さない)。
+    if (_showSplash == null) {
+      return const Scaffold(backgroundColor: AppColors.warmWhite);
+    }
+    if (_showSplash == true) {
+      return SplashOnboardingScreen(onStart: _dismissSplash);
+    }
+    return MainApp();
   }
 }
 
