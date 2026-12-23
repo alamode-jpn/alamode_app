@@ -208,7 +208,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               ),
               Expanded(
                 child: _buildStatItem(
-                  'もらった',
+                  '貰った',
                   '${stats['receivedCount']}件 / ¥${currencyFormat.format(stats['receivedTotal'])}',
                 ),
               ),
@@ -225,7 +225,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               ),
               Expanded(
                 child: _buildStatItem(
-                  'もらった平均金額',
+                  '貰った平均金額',
                   avgReceived == null
                       ? '-'
                       : '¥${currencyFormat.format(avgReceived.round())}',

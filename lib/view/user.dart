@@ -1207,7 +1207,7 @@ class _UserScreenState extends State<UserScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('データのエクスポート'),
         content: const Text(
-          '贈った・もらったお菓子の記録（お菓子の名前・ブランド・金額・メモ・'
+          '贈った・貰ったお菓子の記録（お菓子の名前・ブランド・金額・メモ・'
           '相手・日付・リアクション等）を、JSON形式のファイルとしてダウンロード'
           'します。\n\n'
           '※ このファイルをアプリへ読み込んで復元する機能は現在ありません。'

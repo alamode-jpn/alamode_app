@@ -142,7 +142,7 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
         title: Text('$nameを削除しますか？'),
         content: Text(
           count > 0
-              ? 'この人物に紐づく贈った・もらった記録が$count件あります。削除すると、それらの記録も一緒に削除されます。\n\nこの操作は元に戻せません。'
+              ? 'この人物に紐づく贈った・貰った記録が$count件あります。削除すると、それらの記録も一緒に削除されます。\n\nこの操作は元に戻せません。'
               : 'この操作は元に戻せません。',
         ),
         actions: [

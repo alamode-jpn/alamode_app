@@ -27,7 +27,7 @@ class SplashOnboardingScreen extends StatelessWidget {
                   Image.asset('assets/images/logo/$key.webp', height: 56),
                   const SizedBox(height: 16),
                   const Text(
-                    'お菓子を贈ったり、もらったりした記録を\n気軽につけられるアプリです。',
+                    'お菓子を贈ったり、貰ったりした記録を\n気軽につけられるアプリです。',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
@@ -47,7 +47,7 @@ class SplashOnboardingScreen extends StatelessWidget {
                     Icons.edit_rounded,
                     primaryColor,
                     'Memo',
-                    '贈った・もらった記録をつける',
+                    '贈った・貰った記録をつける',
                   ),
                   const SizedBox(height: 20),
                   _buildFeatureRow(

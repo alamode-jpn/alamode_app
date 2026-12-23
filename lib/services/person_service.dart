@@ -110,7 +110,7 @@ class PersonService {
     await prefs.setString(_guestBirthdaysKey, jsonEncode(map));
   }
 
-  /// 人物一覧を、それぞれに紐づくevent（贈った・もらった記録）件数つきで取得する。
+  /// 人物一覧を、それぞれに紐づくevent（贈った・貰った記録）件数つきで取得する。
   Future<List<Map<String, dynamic>>> getAllWithEventCounts() async {
     if (!AuthService.instance.isLoggedIn) {
       final presents = await _loadGuestPresents();
@@ -364,7 +364,7 @@ class PersonService {
     return null;
   }
 
-  /// 人物を削除する。紐づくevent（贈った・もらった記録）も全て削除する。
+  /// 人物を削除する。紐づくevent（贈った・貰った記録）も全て削除する。
   /// それぞれのeventに紐づくuseritemも、他のeventから参照されていなければあわせて削除する
   /// （memo.dartの単体削除処理と同じルール）。
   Future<void> deletePerson(String whoId, String whoName) async {
