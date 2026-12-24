@@ -320,6 +320,7 @@ class _UserScreenState extends State<UserScreen> {
                                               child: CommonWidgets.buildImage(
                                                 present['present_imageurl'],
                                                 _presentService,
+                                                fit: BoxFit.cover,
                                               ),
                                             )
                                           : ClipRRect(
@@ -479,19 +480,21 @@ class _UserScreenState extends State<UserScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 68.0,
+        toolbarHeight: 80.5,
         automaticallyImplyLeading: false,
-        // スクロールした時だけ影を付け、ヘッダーとスクロール中の本体との
-        // 境目を分かりやすくする(「ここまでがヘッダーとわかるように」との指摘)。
-        scrolledUnderElevation: 6,
-        shadowColor: AppColors.headerScrollShadowColor,
+        // 他の3タブ(Home/Memo/Favorite)はスクロール時だけ影を付ける方式だが、
+        // 設定画面のみ見出し下に常時表示の細い罫線を引く方式に変更した
+        // (「設定画面の見出しの下だけ修正、他画面は現状維持」との指摘)。
+        // そのため影は一切付けない。
+        scrolledUnderElevation: 0,
         // レース帯と見出し行を縦に並べて自前で描画する(詳細はmemo.dartの
         // PresentList.buildの同様の実装を参照)。
         flexibleSpace: Column(
           children: [
             const LaceBand(height: 40),
             const SizedBox(height: 4),
-            Expanded(
+            SizedBox(
+              height: 24,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Align(
@@ -503,6 +506,16 @@ class _UserScreenState extends State<UserScreen> {
                         .titleTextStyle
                         ?.copyWith(fontSize: 18),
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: Container(
+                  height: 0.5,
+                  color: Theme.of(context).primaryColor.withValues(alpha: 0.15),
                 ),
               ),
             ),
@@ -1184,6 +1197,8 @@ class _UserScreenState extends State<UserScreen> {
       default:
         screen = Scaffold(
           appBar: AppBar(
+            leadingWidth: responsiveLeadingWidth(context),
+            titleSpacing: 16,
             leading: Padding(
               padding: EdgeInsets.only(left: responsiveSidePadding(context)),
               child: const BackButton(),
@@ -1259,6 +1274,8 @@ class _UserScreenState extends State<UserScreen> {
     return Scaffold(
       backgroundColor: AppColors.greyLight,
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),
@@ -2538,6 +2555,8 @@ class _AboutScreenState extends State<_AboutScreen>
     return Scaffold(
       backgroundColor: AppColors.warmWhite,
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),
@@ -3023,6 +3042,8 @@ class _MyPageScreenState extends State<MyPageScreen> {
     final primary = Theme.of(context).primaryColor;
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),

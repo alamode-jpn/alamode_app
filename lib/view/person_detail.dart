@@ -465,7 +465,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                 width: 56,
                 height: 56,
                 child: imageUrl != null
-                    ? CommonWidgets.buildImage(imageUrl, _presentService)
+                    ? CommonWidgets.buildImage(imageUrl, _presentService,
+                        fit: BoxFit.cover)
                     : CategoryPlaceholder(
                         category: present['present_genre'] as String?,
                         height: 56),
@@ -532,6 +533,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),

@@ -44,3 +44,15 @@ double responsiveSidePadding(BuildContext context, {double maxWidth = 760}) {
   final screenWidth = MediaQuery.of(context).size.width;
   return ((screenWidth - maxWidth) / 2).clamp(0.0, double.infinity);
 }
+
+/// AppBarの`leading`はデフォルトで幅56pxに固定されるため、上記の
+/// `responsiveSidePadding`をそのまま`leading`内の`Padding`に足しただけでは
+/// (デスクトップ幅で値が大きくなると)ボタンがその固定幅の外に押し出され、
+/// 見た目はそれらしく描画されても実際のタップ判定領域から外れてクリック
+/// 不能になる不具合があった。`AppBar(leadingWidth: ...)`にこの値を渡し、
+/// 枠自体をパディング分広げることで解消する。`buttonWidth`は矢印ボタン
+/// 自体の幅(タップ領域44px以上を確保しつつ、既定のIconButtonは48px)。
+double responsiveLeadingWidth(BuildContext context,
+    {double buttonWidth = 48, double maxWidth = 760}) {
+  return buttonWidth + responsiveSidePadding(context, maxWidth: maxWidth);
+}

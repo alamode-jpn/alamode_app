@@ -17,6 +17,7 @@ import 'package:alamode_app/main.dart';
 import 'package:alamode_app/widgets/card_image_band.dart';
 import 'package:alamode_app/widgets/lace_band.dart';
 import 'package:alamode_app/widgets/person_icon.dart';
+import 'package:alamode_app/widgets/end_of_list_footer.dart';
 import 'package:alamode_app/services/auth_service.dart';
 import 'package:alamode_app/view/auth.dart';
 import 'package:alamode_app/view/person_management.dart';
@@ -220,10 +221,10 @@ class CommonWidgets {
   static const List<String> conditionKeys = ['個包装', '常温', 'オンライン購入', '洋酒'];
 
   static const Map<String, Map<String, String>> conditionLabels = {
-    '個包装':       {'unknown': '個包装（未設定）',       'yes': '個包装あり',     'no': '個包装なし'},
-    '常温':         {'unknown': '常温（未設定）',         'yes': '常温保存',       'no': '要冷蔵・冷凍'},
-    'オンライン購入': {'unknown': 'オンライン購入（未設定）', 'yes': 'オンライン購入可', 'no': 'オンライン購入不可'},
-    '洋酒':         {'unknown': '洋酒（未設定）',         'yes': '洋酒不使用',     'no': '洋酒使用'},
+    '個包装':       {'unknown': '個包装',       'yes': '個包装あり',     'no': '個包装なし'},
+    '常温':         {'unknown': '常温',         'yes': '常温保存',       'no': '要冷蔵・冷凍'},
+    'オンライン購入': {'unknown': 'オンライン購入', 'yes': 'オンライン購入可', 'no': 'オンライン購入不可'},
+    '洋酒':         {'unknown': '洋酒',         'yes': '洋酒不使用',     'no': '洋酒使用'},
     // 以下2つはitemテーブルのみ（管理者が設定）の項目で、useritemの条件選択には含まれない
     '限定':         {'unknown': '限定',         'yes': '数量・期間限定',  'no': '通常販売'},
     '実店舗':       {'unknown': '実店舗',       'yes': '実店舗あり',     'no': 'オンライン限定'},
@@ -366,16 +367,13 @@ class CommonWidgets {
     bool isDashed = false;
     switch (state) {
       case 'yes':
+      case 'no':
+        // 「あり/なし」のどちらも明示的に選択済みの状態として同じ見た目(実線の枠+
+        // チェックマーク+テーマ色12%の塗り)にする。値の違いはラベルの文言で示す。
         borderColor = primary;
-        bgColor = Colors.white;
+        bgColor = primary.withValues(alpha: 0.12);
         textColor = AppColors.blackDark;
         showIcon = true;
-        break;
-      case 'no':
-        borderColor = AppColors.greyDark;
-        bgColor = AppColors.greyLight;
-        textColor = AppColors.blackLight;
-        showIcon = false;
         break;
       default:
         borderColor = AppColors.greyDark;
@@ -1220,6 +1218,9 @@ class _PresentListState extends State<PresentList> {
   Map<String, bool> _filterOtherCondition = {};
   bool _showSentPresents = true;
   bool _selectionMode = false;
+  // 一覧末尾の飾り(機能7)は、スクロールしないと辿り着けないほどの件数が
+  // ある時だけ表示する(home.dartのbuildTwoColumnCardGridと同じ方式)。
+  bool _showEndFooter = false;
   Set<String> _selectedIds = {};
   Set<String> _duplicateIds = {};
   final List<Map<String, dynamic>> _pendingDeleteItems = [];
@@ -2498,24 +2499,52 @@ class _PresentListState extends State<PresentList> {
                               ),
                             ],
                           )
-                        : ListView.builder(
-                            itemCount: AdUtils.adsEnabled
-                                ? AdUtils.calculateListItemCount(
-                                    _filteredList.length)
-                                : _filteredList.length,
-                            itemBuilder: (context, index) {
-                              if (AdUtils.adsEnabled &&
-                                  AdUtils.shouldShowAdAt(index)) {
-                                return AdUtils.buildAdBanner();
+                        : NotificationListener<ScrollMetricsNotification>(
+                            onNotification: (notification) {
+                              final canScroll =
+                                  notification.metrics.maxScrollExtent > 0;
+                              if (canScroll != _showEndFooter) {
+                                WidgetsBinding.instance
+                                    .addPostFrameCallback((_) {
+                                  if (mounted) {
+                                    setState(() => _showEndFooter = canScroll);
+                                  }
+                                });
                               }
-                              final itemIndex = AdUtils.adsEnabled
-                                  ? AdUtils.getActualItemIndex(index)
-                                  : index;
-                              if (itemIndex >= _filteredList.length) {
-                                return const SizedBox.shrink();
-                              }
-                              return _buildPresentItem(_filteredList[itemIndex]);
+                              return false;
                             },
+                            child: ListView.builder(
+                              // FloatingActionButton(右下)にカード本文が隠れない
+                              // よう、下部に最低96pxの余白を確保する。
+                              padding: const EdgeInsets.only(bottom: 96),
+                              itemCount: (AdUtils.adsEnabled
+                                      ? AdUtils.calculateListItemCount(
+                                          _filteredList.length)
+                                      : _filteredList.length) +
+                                  1,
+                              itemBuilder: (context, index) {
+                                final baseCount = AdUtils.adsEnabled
+                                    ? AdUtils.calculateListItemCount(
+                                        _filteredList.length)
+                                    : _filteredList.length;
+                                if (index == baseCount) {
+                                  return _showEndFooter
+                                      ? const EndOfListFooter()
+                                      : const SizedBox.shrink();
+                                }
+                                if (AdUtils.adsEnabled &&
+                                    AdUtils.shouldShowAdAt(index)) {
+                                  return AdUtils.buildAdBanner();
+                                }
+                                final itemIndex = AdUtils.adsEnabled
+                                    ? AdUtils.getActualItemIndex(index)
+                                    : index;
+                                if (itemIndex >= _filteredList.length) {
+                                  return const SizedBox.shrink();
+                                }
+                                return _buildPresentItem(_filteredList[itemIndex]);
+                              },
+                            ),
                           ),
                   ),
           ),
@@ -4385,6 +4414,8 @@ class _PresentFormWidgetState extends State<PresentFormWidget> {
           // デスクトップ等の広い画面では戻る矢印・ゴミ箱が画面の物理的な端
           // (ResponsiveWidthBoxのカラムの外側)に出てしまうため、カラム幅と
           // 揃うパディングを足して内側に寄せる。
+          leadingWidth: responsiveLeadingWidth(context),
+          titleSpacing: 16,
           leading: Padding(
             padding: EdgeInsets.only(left: responsiveSidePadding(context)),
             child: const BackButton(),

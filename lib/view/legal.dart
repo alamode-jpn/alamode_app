@@ -97,6 +97,8 @@ class TermsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.greyLight,
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),
@@ -305,6 +307,8 @@ class PrivacyPolicyScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.greyLight,
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),

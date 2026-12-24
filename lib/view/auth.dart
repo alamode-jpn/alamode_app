@@ -237,7 +237,11 @@ class _LoginScreenState extends State<LoginScreen> with SingleTickerProviderStat
       appBar: AppBar(
         // デスクトップ等の広い画面では戻る矢印が画面の物理的な端
         // (ResponsiveWidthBoxのカラムの外側)に出てしまうため、カラム幅と
-        // 揃うパディングを足して内側に寄せる。
+        // 揃うパディングを足して内側に寄せる。AppBarのleadingは既定で
+        // 幅56pxに固定されるため、leadingWidthも同時に広げないとボタンが
+        // その枠の外に押し出されてタップ不能になる。
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),

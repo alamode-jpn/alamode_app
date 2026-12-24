@@ -252,6 +252,8 @@ class _PersonManagementScreenState extends State<PersonManagementScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: responsiveLeadingWidth(context),
+        titleSpacing: 16,
         leading: Padding(
           padding: EdgeInsets.only(left: responsiveSidePadding(context)),
           child: const BackButton(),

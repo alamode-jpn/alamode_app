@@ -8,6 +8,7 @@ import 'package:alamode_app/view/memo.dart';
 import 'package:alamode_app/widgets/category_placeholder.dart';
 import 'package:alamode_app/widgets/card_image_band.dart';
 import 'package:alamode_app/widgets/lace_band.dart';
+import 'package:alamode_app/widgets/end_of_list_footer.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:alamode_app/services/favorite_service.dart';
@@ -264,12 +265,18 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Widget _buildTabRow(BuildContext context) {
+    // カテゴリタブ左端をカード左端(カラム左端+20px)と揃える。この画面は
+    // MainApp側で既にResponsiveWidthBox(760px)に収められているため、
+    // AppBar自体は既にカラム幅に収まっている。"all"タブ自体が内側に15pxの
+    // パディングを持つため、外側は残りの5px分だけ足せばよい
+    // (responsiveSidePaddingは物理画面幅基準のため、ここでは使わない)。
     return Stack(
       children: [
         Container(
           height: 32.0,
           width: double.infinity,
           color: Colors.white,
+          padding: const EdgeInsets.only(left: 5),
           child: Stack(
             children: [
               SingleChildScrollView(
@@ -818,7 +825,8 @@ class _ItemListState extends State<ItemList>
     final count =
         _cachedDocs != null ? _filterDocsSync(_cachedDocs!).length : null;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      // カード左右端(20px)と揃える。
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
       child: Row(
         children: [
           if (count != null) ...[
@@ -833,57 +841,36 @@ class _ItemListState extends State<ItemList>
             Expanded(child: _buildActiveFilters())
           else
             const Expanded(child: SizedBox()),
-          // フィルター・ソートボタン行
+          // フィルター・ソートボタン行(アイコンのみ。日本語ラベルは付けない。
+          // タップ領域は44×44px以上を確保する)。
           Row(
             children: [
               SizedBox(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 child: Tooltip(
                   message: 'フィルタリング',
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
                     onTap: _openFilterDialog,
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.filter_list_alt,
-                          color: AppColors.blackLight,
-                          size: 20,
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          '絞り込み',
-                          style: TextStyle(
-                              fontSize: 11, color: AppColors.blackLight),
-                        ),
-                      ],
+                    child: const Center(
+                      child: Icon(
+                        Icons.filter_list_alt,
+                        color: AppColors.blackLight,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ),
               ),
               SizedBox(
-                width: 48,
-                height: 48,
+                width: 44,
+                height: 44,
                 child: PopupMenuButton<String>(
-                  icon: const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.sort,
-                        color: AppColors.blackLight,
-                        size: 20,
-                      ),
-                      SizedBox(height: 2),
-                      Text(
-                        '並び替え',
-                        style:
-                            TextStyle(fontSize: 11, color: AppColors.blackLight),
-                      ),
-                    ],
+                  icon: const Icon(
+                    Icons.sort,
+                    color: AppColors.blackLight,
+                    size: 20,
                   ),
                   tooltip: '並び替え',
                   padding: EdgeInsets.zero,
@@ -1298,38 +1285,76 @@ class _ShimmerBoxState extends State<_ShimmerBox>
 /// 行間はどちらも20px。
 Widget buildTwoColumnCardGrid(
     List<Widget Function(bool isDesktop)> cardBuilders) {
-  return LayoutBuilder(
-    builder: (context, constraints) {
-      final isDesktop = constraints.maxWidth >= 600;
-      final hGap = isDesktop ? 16.0 : 12.0;
-      final hPad = isDesktop ? 0.0 : 20.0;
-      final rowCount = (cardBuilders.length / 2).ceil();
-      return ListView.builder(
-        padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 12),
-        itemCount: rowCount,
-        itemBuilder: (context, rowIndex) {
-          final i = rowIndex * 2;
-          final hasRight = i + 1 < cardBuilders.length;
-          return Padding(
-            padding: EdgeInsets.only(
-                bottom: rowIndex == rowCount - 1 ? 0 : 20),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: cardBuilders[i](isDesktop)),
-                SizedBox(width: hGap),
-                Expanded(
-                  child: hasRight
-                      ? cardBuilders[i + 1](isDesktop)
-                      : const SizedBox.shrink(),
+  return _TwoColumnCardGrid(cardBuilders: cardBuilders);
+}
+
+class _TwoColumnCardGrid extends StatefulWidget {
+  final List<Widget Function(bool isDesktop)> cardBuilders;
+  const _TwoColumnCardGrid({required this.cardBuilders});
+
+  @override
+  State<_TwoColumnCardGrid> createState() => _TwoColumnCardGridState();
+}
+
+class _TwoColumnCardGridState extends State<_TwoColumnCardGrid> {
+  // 一覧末尾の飾り(機能7)は、スクロールしないと辿り着けないほどの件数が
+  // ある時だけ表示する。ScrollMetricsNotificationでmaxScrollExtentを
+  // 監視し、0より大きければ(=スクロール可能であれば)表示を許可する。
+  bool _showEndFooter = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktop = constraints.maxWidth >= 600;
+        final hGap = isDesktop ? 16.0 : 12.0;
+        // カラム左右余白は常に20px(カード幅約352px・列間16pxとなる値)。
+        const hPad = 20.0;
+        final rowCount = (widget.cardBuilders.length / 2).ceil();
+        return NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            final canScroll = notification.metrics.maxScrollExtent > 0;
+            if (canScroll != _showEndFooter) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) setState(() => _showEndFooter = canScroll);
+              });
+            }
+            return false;
+          },
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(hPad, 4, hPad, 12),
+            itemCount: rowCount + 1,
+            itemBuilder: (context, index) {
+              if (index == rowCount) {
+                return _showEndFooter
+                    ? const EndOfListFooter()
+                    : const SizedBox.shrink();
+              }
+              final rowIndex = index;
+              final i = rowIndex * 2;
+              final hasRight = i + 1 < widget.cardBuilders.length;
+              return Padding(
+                padding: EdgeInsets.only(
+                    bottom: rowIndex == rowCount - 1 ? 0 : 24),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: widget.cardBuilders[i](isDesktop)),
+                    SizedBox(width: hGap),
+                    Expanded(
+                      child: hasRight
+                          ? widget.cardBuilders[i + 1](isDesktop)
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
-      );
-    },
-  );
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// ItemCardと同じ寸法のプレースホルダー。読み込み完了前にカードの形を先に見せ、
@@ -1352,13 +1377,13 @@ class ItemCardSkeleton extends StatelessWidget {
             borderRadius: BorderRadius.all(Radius.circular(8)),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         _ShimmerBox(
           width: isDesktop ? 90 : 70,
           height: 11,
           borderRadius: const BorderRadius.all(Radius.circular(4)),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         _ShimmerBox(
           width: double.infinity,
           height: isDesktop ? 15 : 14,
@@ -1467,7 +1492,7 @@ class ItemCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _buildItemText(context, currencyFormat, item),
         ],
       ),
@@ -1547,7 +1572,7 @@ class ItemCard extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         Row(
           crossAxisAlignment: CrossAxisAlignment.baseline,
           textBaseline: TextBaseline.alphabetic,
@@ -2134,6 +2159,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             return Scaffold(
               backgroundColor: AppColors.greyLight,
               appBar: AppBar(
+                leadingWidth: responsiveLeadingWidth(context),
                 leading: Padding(
                   padding: EdgeInsets.only(left: responsiveSidePadding(context)),
                   child: IconButton(
@@ -2150,6 +2176,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             return Scaffold(
               backgroundColor: AppColors.greyLight,
               appBar: AppBar(
+                leadingWidth: responsiveLeadingWidth(context),
                 leading: Padding(
                   padding: EdgeInsets.only(left: responsiveSidePadding(context)),
                   child: IconButton(
@@ -2170,7 +2197,9 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
               elevation: 0,
               shadowColor: AppColors.shadowColor,
               surfaceTintColor: Colors.transparent,
-              titleSpacing: 0,
+              // タイトル左端をカラム左端から64px以内(矢印の右16px)に収める。
+              titleSpacing: 16,
+              leadingWidth: responsiveLeadingWidth(context),
               leading: Padding(
                 padding: EdgeInsets.only(left: responsiveSidePadding(context)),
                 child: IconButton(
@@ -2715,6 +2744,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
                   child: FavoriteButton(
                     itemId: widget.itemId,
                     onFavoriteChanged: () {},
+                    tapTargetSize: 44,
                   ),
                 ),
               ],

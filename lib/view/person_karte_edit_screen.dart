@@ -229,6 +229,8 @@ class _PersonKarteEditScreenState extends State<PersonKarteEditScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
+          leadingWidth: responsiveLeadingWidth(context),
+          titleSpacing: 16,
           leading: Padding(
             padding: EdgeInsets.only(left: responsiveSidePadding(context)),
             child: const BackButton(),
