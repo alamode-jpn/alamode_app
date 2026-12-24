@@ -825,8 +825,9 @@ class _ItemListState extends State<ItemList>
     final count =
         _cachedDocs != null ? _filterDocsSync(_cachedDocs!).length : null;
     return Container(
-      // カード左右端(20px)と揃える。
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      // カード左右端(20px)と揃える。下の余白はカードグリッド側にほぼ
+      // 任せ、ここでは最小限(タップ領域44pxが確保できる上だけ)にする。
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
       child: Row(
         children: [
           if (count != null) ...[
@@ -1322,7 +1323,7 @@ class _TwoColumnCardGridState extends State<_TwoColumnCardGrid> {
             return false;
           },
           child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(hPad, 4, hPad, 12),
+            padding: const EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
             itemCount: rowCount + 1,
             itemBuilder: (context, index) {
               if (index == rowCount) {
